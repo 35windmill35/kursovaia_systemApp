@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ядро без внешних зависимостей: сущности, интерфейсы, алгоритмы -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>TaskPlanner.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TaskPlanner.Core.Tests" />
+  </ItemGroup>
+</Project>
