@@ -12,6 +12,7 @@ public static class DataServiceCollectionExtensions
     {
         services.AddDbContextFactory<AppDbContext>(o => o.UseNpgsql(connectionString));
         services.AddSingleton<ITaskRepository, EfTaskRepository>();
+        services.AddSingleton<IDependencyRepository, EfDependencyRepository>();
         services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
         return services;
     }

@@ -33,6 +33,14 @@ public interface ITaskRepository
     Task AddCategoryAsync(Category category, CancellationToken ct = default);
 }
 
+/// <summary>Хранилище зависимостей между задачами.</summary>
+public interface IDependencyRepository
+{
+    Task<IReadOnlyList<Dependency>> ListAsync(CancellationToken ct = default);
+    Task AddAsync(Dependency dependency, CancellationToken ct = default);
+    Task RemoveAsync(Guid predecessorId, Guid successorId, CancellationToken ct = default);
+}
+
 /// <summary>Подготовка базы данных при запуске приложения.</summary>
 public interface IDatabaseInitializer
 {

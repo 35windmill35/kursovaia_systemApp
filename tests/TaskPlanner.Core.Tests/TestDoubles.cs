@@ -10,6 +10,29 @@ public sealed class FakeClock(DateTimeOffset now) : IClock
     public DateTimeOffset Now { get; set; } = now;
 }
 
+/// <summary>Зависимости в памяти.</summary>
+public sealed class InMemoryDependencyRepository : IDependencyRepository
+{
+    private readonly List<Dependency> _items = new();
+
+    public IReadOnlyList<Dependency> All => _items;
+
+    public Task<IReadOnlyList<Dependency>> ListAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Dependency>>(_items.ToList());
+
+    public Task AddAsync(Dependency dependency, CancellationToken ct = default)
+    {
+        _items.Add(dependency);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAsync(Guid predecessorId, Guid successorId, CancellationToken ct = default)
+    {
+        _items.RemoveAll(d => d.PredecessorId == predecessorId && d.SuccessorId == successorId);
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>Репозиторий в памяти; фильтр применяет то же выражение, что и EF Core.</summary>
 public sealed class InMemoryTaskRepository : ITaskRepository
 {

@@ -1,0 +1,17 @@
+<UserControl x:Class="TaskPlanner.App.Views.PlaceholderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:TaskPlanner.App.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:PlaceholderViewModel}">
+    <Border Style="{StaticResource Panel}">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+            <TextBlock Style="{StaticResource SectionHeader}" HorizontalAlignment="Center" Text="{Binding Title}" />
+            <TextBlock Style="{StaticResource MutedText}" TextAlignment="Center" Text="{Binding Description}" />
+            <TextBlock Style="{StaticResource MutedText}" TextAlignment="Center" Margin="0,10,0,0"
+                       Text="Раздел в разработке — см. PLAN.md." />
+        </StackPanel>
+    </Border>
+</UserControl>

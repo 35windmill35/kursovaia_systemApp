@@ -1,0 +1,98 @@
+<UserControl x:Class="TaskPlanner.App.Views.TodayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:TaskPlanner.App.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:TodayViewModel}"
+             d:DesignWidth="1000" d:DesignHeight="600">
+    <!-- Макет — рисунок 3 промежуточного отчёта: план дня в центре, сведения о задаче справа -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="380" />
+        </Grid.ColumnDefinitions>
+
+        <Border Style="{StaticResource Panel}" Margin="0,0,12,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Text="{Binding Header}" />
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" Text="{Binding EmptyText}"
+                           Visibility="{Binding EmptyText, Converter={StaticResource NullToVisibility}}" />
+                <ListBox ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTask}"
+                         BorderThickness="0" Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:TaskRow}">
+                            <Grid Margin="2,5">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="Time" Text="{Binding DueTimeText}" FontSize="14" />
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="{Binding Title}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Style="{StaticResource MutedText}" FontSize="12"
+                                               Visibility="{Binding IsBlocked, Converter={StaticResource BoolToVisibility}}">
+                                        <Run Text="ждёт:" />
+                                        <Run Text="{Binding BlockedByText, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                    <Setter TargetName="Time" Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    <Setter TargetName="Time" Property="ToolTip" Value="Просрочено" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Column="1" Style="{StaticResource Panel}">
+            <Grid>
+                <TextBlock Style="{StaticResource MutedText}" Text="Выберите задачу в плане дня."
+                           Visibility="{Binding SelectedTask, Converter={StaticResource NotNullToCollapsed}}" />
+
+                <DockPanel Visibility="{Binding SelectedTask, Converter={StaticResource NullToVisibility}}">
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <Button Content="Начать работу" Style="{StaticResource PrimaryButton}" IsEnabled="False"
+                                HorizontalAlignment="Stretch" Margin="0,0,0,8"
+                                ToolTip="Запуск окружения появится на этапе 2 (ФТ-7)"
+                                ToolTipService.ShowOnDisabled="True" />
+                        <Button Content="Отметить выполненной" HorizontalAlignment="Stretch" Margin="0"
+                                Command="{Binding CompleteCommand}" />
+                    </StackPanel>
+
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="{Binding SelectedTask.Title}" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Оценка" />
+                            <TextBlock Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.EstimateText}" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="Срок" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.DueText}" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Приоритет" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.PriorityText}" />
+                            <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Категория" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.CategoryName}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource MutedText}" Margin="0,12,0,0"
+                                   Text="{Binding SelectedTask.Task.Description}" />
+                    </StackPanel>
+                </DockPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
