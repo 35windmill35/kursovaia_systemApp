@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:TaskPlanner.App.ViewModels"
+             xmlns:views="clr-namespace:TaskPlanner.App.Views"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:TasksViewModel}"
              d:DesignWidth="1000" d:DesignHeight="640">
@@ -130,6 +131,14 @@
 
                         <TextBlock Style="{StaticResource FieldLabel}" Text="Родительская задача" />
                         <ComboBox ItemsSource="{Binding Editor.Parents}" SelectedItem="{Binding Editor.Parent}" />
+
+                        <!-- Окружение (ФТ-7): шаблон + собственные ресурсы задачи -->
+                        <TextBlock Style="{StaticResource SectionHeader}" Margin="0,18,0,4" Text="Рабочее окружение" />
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Шаблон" />
+                        <ComboBox ItemsSource="{Binding Editor.Environments}" SelectedItem="{Binding Editor.Environment}" />
+                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,10,0,6"
+                                   Text="Ресурсы только этой задачи (открываются после шаблона)" />
+                        <views:ResourceListView DataContext="{Binding TaskResources}" />
 
                         <!-- Зависимости (ФТ-5): доступны после сохранения задачи -->
                         <TextBlock Style="{StaticResource SectionHeader}" Margin="0,18,0,4" Text="Зависимости" />

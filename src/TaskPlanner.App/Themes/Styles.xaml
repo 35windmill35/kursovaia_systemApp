@@ -6,6 +6,7 @@
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
     <conv:NullToVisibilityConverter x:Key="NullToVisibility" />
     <conv:NullToVisibilityConverter x:Key="NotNullToCollapsed" Invert="True" />
+    <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
 
     <Style x:Key="Panel" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />

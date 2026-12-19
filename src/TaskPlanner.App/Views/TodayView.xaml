@@ -11,38 +11,99 @@
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="380" />
+            <ColumnDefinition Width="360" />
         </Grid.ColumnDefinitions>
 
         <Border Style="{StaticResource Panel}" Margin="0,0,12,0">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Text="{Binding Header}" />
-                <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" Text="{Binding EmptyText}"
+                <!-- Заголовок и навигация по дням -->
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Content="◀" ToolTip="Предыдущий день" Command="{Binding PreviousDayCommand}" />
+                        <Button Content="Сегодня" Command="{Binding TodayCommand}" />
+                        <Button Content="▶" ToolTip="Следующий день" Command="{Binding NextDayCommand}" />
+                        <Button Content="Что если…" Command="{Binding ToggleWhatIfCommand}" Margin="8,0,8,8"
+                                ToolTip="Сравнить план с другой стратегией или с новой задачей, ничего не меняя" />
+                        <Button Content="Перепланировать" Style="{StaticResource PrimaryButton}"
+                                Command="{Binding ReplanCommand}" Margin="0,0,0,8" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeader}" Margin="0,0,0,2" Text="{Binding Header}" />
+                        <TextBlock Style="{StaticResource MutedText}" FontSize="12" Text="{Binding StrategyText}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <!-- Предупреждения планировщика -->
+                <Border DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="10,8" CornerRadius="6"
+                        BorderThickness="1" BorderBrush="{DynamicResource DangerBrush}"
+                        Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}" Margin="0,0,0,4"
+                                   Text="Предупреждения планировщика" />
+                        <ScrollViewer MaxHeight="110" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Warnings}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,1" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" Margin="0,8,0,0" Text="{Binding EmptyText}"
                            Visibility="{Binding EmptyText, Converter={StaticResource NullToVisibility}}" />
-                <ListBox ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTask}"
-                         BorderThickness="0" Background="Transparent"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+
+                <!-- План дня -->
+                <ListBox ItemsSource="{Binding Agenda}" SelectedItem="{Binding SelectedEntry}"
+                         BorderThickness="0" Background="Transparent" Margin="0,6,0,0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
                     <ListBox.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:TaskRow}">
-                            <Grid Margin="2,5">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="90" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="Time" Text="{Binding DueTimeText}" FontSize="14" />
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="{Binding Title}" FontSize="14" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Style="{StaticResource MutedText}" FontSize="12"
-                                               Visibility="{Binding IsBlocked, Converter={StaticResource BoolToVisibility}}">
-                                        <Run Text="ждёт:" />
-                                        <Run Text="{Binding BlockedByText, Mode=OneWay}" />
-                                    </TextBlock>
-                                </StackPanel>
-                            </Grid>
+                        <DataTemplate DataType="{x:Type vm:AgendaRow}">
+                            <Border x:Name="Row" Padding="8,7" CornerRadius="4" Margin="0,1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="Time" Text="{Binding TimeText}" FontSize="14" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock x:Name="RowTitle" Text="{Binding Title}" FontSize="14"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Style="{StaticResource MutedText}" FontSize="12"
+                                                   Visibility="{Binding BlockedByText, Converter={StaticResource NullToVisibility}}">
+                                            <Run Text="ждёт:" />
+                                            <Run Text="{Binding BlockedByText, Mode=OneWay}" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <!-- Метка «Занято» / «Закреплено» -->
+                                    <Border x:Name="Badge" Grid.Column="2" CornerRadius="9" Padding="8,1" Margin="8,0,0,0"
+                                            VerticalAlignment="Top" Background="{DynamicResource AccentSoftBrush}"
+                                            Visibility="{Binding Label, Converter={StaticResource NullToVisibility}}">
+                                        <TextBlock x:Name="BadgeText" Text="{Binding Label}" FontSize="12"
+                                                   Foreground="{DynamicResource AccentBrush}" />
+                                    </Border>
+                                </Grid>
+                            </Border>
                             <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding IsOverdue}" Value="True">
-                                    <Setter TargetName="Time" Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                    <Setter TargetName="Time" Property="ToolTip" Value="Просрочено" />
+                                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource NavBackgroundBrush}" />
+                                    <Setter TargetName="RowTitle" Property="Foreground" Value="{DynamicResource MutedTextBrush}" />
+                                    <Setter TargetName="Badge" Property="Background" Value="{DynamicResource BorderBrush}" />
+                                    <Setter TargetName="BadgeText" Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsPast}" Value="True">
+                                    <Setter TargetName="Row" Property="Opacity" Value="0.55" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                    <Setter TargetName="RowTitle" Property="TextDecorations" Value="Strikethrough" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsNow}" Value="True">
+                                    <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                    <Setter TargetName="Row" Property="BorderThickness" Value="3,0,0,0" />
+                                    <Setter TargetName="Time" Property="FontWeight" Value="SemiBold" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
@@ -51,17 +112,22 @@
             </DockPanel>
         </Border>
 
-        <Border Grid.Column="1" Style="{StaticResource Panel}">
+        <!-- Карточка выбранной задачи -->
+        <Border Grid.Column="1" Style="{StaticResource Panel}"
+                Visibility="{Binding IsWhatIfOpen, Converter={StaticResource InverseBoolToVisibility}}">
             <Grid>
                 <TextBlock Style="{StaticResource MutedText}" Text="Выберите задачу в плане дня."
                            Visibility="{Binding SelectedTask, Converter={StaticResource NotNullToCollapsed}}" />
 
                 <DockPanel Visibility="{Binding SelectedTask, Converter={StaticResource NullToVisibility}}">
                     <StackPanel DockPanel.Dock="Bottom">
-                        <Button Content="Начать работу" Style="{StaticResource PrimaryButton}" IsEnabled="False"
+                        <Button Content="Начать работу" Style="{StaticResource PrimaryButton}"
                                 HorizontalAlignment="Stretch" Margin="0,0,0,8"
-                                ToolTip="Запуск окружения появится на этапе 2 (ФТ-7)"
-                                ToolTipService.ShowOnDisabled="True" />
+                                ToolTip="Запустить таймер и открыть окружение задачи"
+                                Command="{Binding StartWorkCommand}" />
+                        <Button Content="{Binding PinButtonText}" HorizontalAlignment="Stretch" Margin="0,0,0,8"
+                                ToolTip="Закреплённое время планировщик не переносит"
+                                Command="{Binding TogglePinCommand}" />
                         <Button Content="Отметить выполненной" HorizontalAlignment="Stretch" Margin="0"
                                 Command="{Binding CompleteCommand}" />
                     </StackPanel>
@@ -78,21 +144,96 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <TextBlock Style="{StaticResource FieldLabel}" Text="Оценка" />
-                            <TextBlock Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.EstimateText}" />
-                            <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="Срок" />
-                            <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.DueText}" />
-                            <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Приоритет" />
-                            <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.PriorityText}" />
-                            <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Категория" />
-                            <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.CategoryName}" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="По плану" />
+                            <TextBlock Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedEntry.TimeText}" />
+                            <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="Оценка" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.EstimateText}" />
+                            <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Срок" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.DueText}" />
+                            <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Приоритет" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.PriorityText}" />
+                            <TextBlock Grid.Row="4" Style="{StaticResource FieldLabel}" Text="Категория" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Margin="0,8,0,3" Text="{Binding SelectedTask.CategoryName}" />
                         </Grid>
                         <TextBlock Style="{StaticResource MutedText}" Margin="0,12,0,0"
                                    Text="{Binding SelectedTask.Task.Description}" />
                     </StackPanel>
                 </DockPanel>
             </Grid>
+        </Border>
+
+        <!-- Режим «что если» (2.11): план на копии данных, без сохранения -->
+        <Border Grid.Column="1" Style="{StaticResource Panel}"
+                Visibility="{Binding IsWhatIfOpen, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <TextBlock Style="{StaticResource SectionHeader}" Margin="0,0,10,8" Text="Что если…" />
+                </WrapPanel>
+                <Button DockPanel.Dock="Bottom" Content="Закрыть" HorizontalAlignment="Right" Margin="0,8,0,0"
+                        Command="{Binding ToggleWhatIfCommand}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Style="{StaticResource MutedText}" FontSize="12"
+                                   Text="План считается на копии данных и сравнивается с текущим. Ничего не сохраняется." />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Стратегия" />
+                        <ComboBox ItemsSource="{Binding WhatIfStrategies}" SelectedItem="{Binding WhatIfStrategy}" />
+
+                        <CheckBox Content="Добавить гипотетическую задачу" Margin="0,12,0,0" IsChecked="{Binding WhatIfAddTask}" />
+                        <StackPanel Margin="18,4,0,0" Visibility="{Binding WhatIfAddTask, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Название" />
+                            <TextBox Text="{Binding WhatIfTitle}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Оценка, мин" />
+                                    <TextBox Text="{Binding WhatIfEstimate}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Приоритет" />
+                                    <ComboBox ItemsSource="{x:Static vm:Options.Priorities}" SelectedItem="{Binding WhatIfPriority}" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Срок (необязательно)" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="64" />
+                                </Grid.ColumnDefinitions>
+                                <DatePicker SelectedDate="{Binding WhatIfDueDate}" Margin="0,0,6,0" />
+                                <TextBox Grid.Column="1" Text="{Binding WhatIfDueTime}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Content="Посчитать" Style="{StaticResource PrimaryButton}" Command="{Binding RunWhatIfCommand}" />
+                            <Button Content="Сделать стратегию основной" Command="{Binding ApplyWhatIfStrategyCommand}"
+                                    ToolTip="Сохранить выбранную стратегию в настройках и перестроить план" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource ErrorText}" Text="{Binding WhatIfError}"
+                                   Visibility="{Binding WhatIfError, Converter={StaticResource NullToVisibility}}" />
+
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0" Text="{Binding WhatIfSummary}"
+                                   Visibility="{Binding WhatIfSummary, Converter={StaticResource NullToVisibility}}" />
+                        <TextBlock Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="{Binding WhatIfExtra}"
+                                   Visibility="{Binding WhatIfExtra, Converter={StaticResource NullToVisibility}}" />
+                        <ItemsControl ItemsSource="{Binding WhatIfChanges}" Margin="0,6,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" Margin="0,2" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
         </Border>
     </Grid>
 </UserControl>

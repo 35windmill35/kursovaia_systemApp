@@ -8,6 +8,8 @@ using Microsoft.Extensions.Hosting;
 using TaskPlanner.App.Services;
 using TaskPlanner.App.ViewModels;
 using TaskPlanner.Core.Abstractions;
+using TaskPlanner.Core.Environments;
+using TaskPlanner.Core.Planning;
 using TaskPlanner.Core.Services;
 using TaskPlanner.Data;
 
@@ -49,12 +51,25 @@ public partial class App : Application
                 services.AddSingleton<IClock, SystemClock>();
                 services.AddSingleton<TaskService>();
                 services.AddSingleton<DependencyService>();
+                services.AddSingleton(sp => new PlanService(
+                    sp.GetRequiredService<ITaskRepository>(),
+                    sp.GetRequiredService<IDependencyRepository>(),
+                    sp.GetRequiredService<IPlanRepository>(),
+                    sp.GetRequiredService<ISettingsStore>(),
+                    sp.GetRequiredService<IClock>(),
+                    TimeZoneInfo.Local));
+                services.AddSingleton<EnvironmentService>();
+                services.AddSingleton<IProcessLauncher, WindowsProcessLauncher>();
+                services.AddSingleton<WorkSessionService>();
                 services.AddSingleton<IDialogService, DialogService>();
 
                 services.AddSingleton<MainViewModel>();
                 services.AddSingleton<TodayViewModel>();
                 services.AddSingleton<TasksViewModel>();
                 services.AddSingleton<GraphViewModel>();
+                services.AddSingleton<SettingsViewModel>();
+                services.AddSingleton<EnvironmentsViewModel>();
+                services.AddSingleton<SessionViewModel>();
                 services.AddSingleton<MainWindow>();
             })
             .Build();
@@ -64,6 +79,8 @@ public partial class App : Application
         try
         {
             await _host.Services.GetRequiredService<IDatabaseInitializer>().InitializeAsync();
+            // Работа, не завершённая при прошлом запуске (сбой, выключение), показывается в панели сессии.
+            await _host.Services.GetRequiredService<WorkSessionService>().RecoverAsync();
         }
         catch (Exception ex)
         {

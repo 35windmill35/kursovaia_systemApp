@@ -6,8 +6,13 @@ namespace TaskPlanner.App.ViewModels;
 /// <summary>Модель главного окна: боковая навигация и текущий раздел.</summary>
 public partial class MainViewModel : ObservableObject
 {
-    public MainViewModel(TodayViewModel today, TasksViewModel tasks, GraphViewModel graph)
+    public MainViewModel(TodayViewModel today, TasksViewModel tasks, GraphViewModel graph, SettingsViewModel settings,
+        EnvironmentsViewModel environments, SessionViewModel session)
     {
+        Session = session;
+        // Начали или завершили работу — обновить открытый раздел (статус задачи, план).
+        session.SessionChanged += () => _ = CurrentPage?.ActivateAsync();
+
         // Нажатие на задачу в графе открывает её в разделе «Задачи».
         graph.OpenTaskRequested += id =>
         {
@@ -22,16 +27,17 @@ public partial class MainViewModel : ObservableObject
             new PlaceholderViewModel("Календарь",
                 "Календарная сетка с перетаскиванием задач и импорт из Google Календаря (ФТ-6) — этап 2."),
             graph,
-            new PlaceholderViewModel("Окружения",
-                "Шаблоны окружений и команды «Начать работу» / «Завершить работу» (ФТ-7, ФТ-8) — этап 2."),
+            environments,
             new PlaceholderViewModel("Аналитика",
                 "Диаграмма Ганта, тепловая карта нагрузки, оценка и факт (ФТ-9) — этап 2."),
-            new PlaceholderViewModel("Настройки",
-                "Рабочий график, тема оформления, автозапуск, резервное копирование.")
+            settings
         ];
     }
 
     public ObservableCollection<PageViewModel> Navigation { get; }
+
+    /// <summary>Панель активной сессии работы.</summary>
+    public SessionViewModel Session { get; }
 
     [ObservableProperty] private PageViewModel? _currentPage;
 

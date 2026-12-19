@@ -1,0 +1,116 @@
+<UserControl x:Class="TaskPlanner.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:TaskPlanner.App.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
+             d:DesignWidth="1000" d:DesignHeight="640">
+    <Border Style="{StaticResource Panel}">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Style="{StaticResource ErrorText}" Text="{Binding Error}"
+                           Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}" />
+                <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0" Text="{Binding Status}"
+                           Visibility="{Binding Status, Converter={StaticResource NullToVisibility}}" />
+                <WrapPanel Margin="0,10,0,0">
+                    <Button Content="Сохранить" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" />
+                    <Button Content="Отменить изменения" Command="{Binding RevertCommand}" />
+                    <Button Content="По умолчанию" Command="{Binding ResetCommand}" />
+                </WrapPanel>
+            </StackPanel>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                    <!-- Рабочий график -->
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="Рабочий график" />
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,8"
+                               Text="Планировщик ставит задачи только в рабочее время, за вычетом перерыва, событий календаря и закреплённых интервалов. Время — ЧЧ:ММ." />
+
+                    <Grid Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="30" />
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" Style="{StaticResource MutedText}" Text="Начало" />
+                        <TextBlock Grid.Column="2" Style="{StaticResource MutedText}" Text="Конец" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource MutedText}" Text="Перерыв с" />
+                        <TextBlock Grid.Column="5" Style="{StaticResource MutedText}" Text="до" />
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding Days}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:WorkDayRow}">
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="30" />
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="90" />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsWorking}" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" Margin="0,0,8,0" Text="{Binding Start}"
+                                             IsEnabled="{Binding IsWorking}" />
+                                    <TextBox Grid.Column="2" Margin="0,0,8,0" Text="{Binding End}"
+                                             IsEnabled="{Binding IsWorking}" />
+                                    <TextBox Grid.Column="4" Margin="0,0,8,0" Text="{Binding BreakStart}"
+                                             IsEnabled="{Binding IsWorking}" ToolTip="Пусто — без перерыва" />
+                                    <TextBox Grid.Column="5" Margin="0,0,8,0" Text="{Binding BreakEnd}"
+                                             IsEnabled="{Binding IsWorking}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Планировщик -->
+                    <TextBlock Style="{StaticResource SectionHeader}" Margin="0,22,0,10" Text="Планировщик" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="300" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Стратегия" />
+                        <ComboBox Grid.Column="1" Width="300" HorizontalAlignment="Left" Margin="0,4"
+                                  ItemsSource="{Binding Strategies}" SelectedItem="{Binding Strategy}" />
+
+                        <TextBlock Grid.Row="1" Style="{StaticResource FieldLabel}" Text="Горизонт планирования, дней" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Width="80" HorizontalAlignment="Left" Margin="0,4"
+                                 Text="{Binding HorizonDays}" />
+
+                        <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="Минимальный кусок работы, мин" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Width="80" HorizontalAlignment="Left" Margin="0,4"
+                                 Text="{Binding MinChunkMin}"
+                                 ToolTip="Длинные задачи делятся на части не короче этого значения" />
+
+                        <TextBlock Grid.Row="3" Style="{StaticResource FieldLabel}" Text="Оценка задачи без оценки, мин" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Width="80" HorizontalAlignment="Left" Margin="0,4"
+                                 Text="{Binding DefaultEstimateMin}" />
+
+                        <TextBlock Grid.Row="4" Style="{StaticResource FieldLabel}" Text="«Срочно» — срок в пределах, часов" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Width="80" HorizontalAlignment="Left" Margin="0,4"
+                                 Text="{Binding UrgentWithinHours}"
+                                 ToolTip="Используется матрицей Эйзенхауэра" />
+                    </Grid>
+
+                    <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="0,14,0,0" TextWrapping="Wrap"
+                               Text="Стратегии: EDF — ближайший срок первым; по приоритету; важность / трудоёмкость — сначала короткие важные задачи; матрица Эйзенхауэра — срочное и важное, затем важное, затем срочное. Задачи, которые много раз переносились, постепенно поднимаются в приоритете." />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

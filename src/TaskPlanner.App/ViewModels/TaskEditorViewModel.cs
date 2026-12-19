@@ -38,8 +38,25 @@ public partial class TaskEditorViewModel : ObservableObject
     // ComboBox сбрасывает SelectedItem в null при очистке списка — подменяем на значение по умолчанию.
     public Guid? SelectedCategoryId => Category?.Id;
 
-    /// <summary>Окружение задачи сохраняется как есть (редактор окружений — PLAN 2.19).</summary>
+    public static readonly CategoryOption NoEnvironment = new(null, "Без окружения");
+
+    /// <summary>Шаблоны окружений (переиспользуем CategoryOption: Id + название).</summary>
+    public ObservableCollection<CategoryOption> Environments { get; } = [NoEnvironment];
+
+    [ObservableProperty] private CategoryOption? _environment = NoEnvironment;
+
+    /// <summary>Если окружение задачи ещё не загружено в список — не терять его при сохранении.</summary>
     private Guid? _environmentId;
+
+    public void SetEnvironments(IEnumerable<TaskEnvironment> environments)
+    {
+        var selected = Environment?.Id ?? _environmentId;
+        Environments.Clear();
+        Environments.Add(NoEnvironment);
+        foreach (var e in environments)
+            Environments.Add(new CategoryOption(e.Id, e.Name));
+        Environment = Environments.FirstOrDefault(e => e.Id == selected) ?? NoEnvironment;
+    }
 
     public bool IsNew => EditingId == null;
     public string Header => IsNew ? "Новая задача" : "Редактирование задачи";
@@ -85,6 +102,7 @@ public partial class TaskEditorViewModel : ObservableObject
         NewCategoryName = string.Empty;
         RebuildParents(null);
         _environmentId = null;
+        Environment = NoEnvironment;
         Error = null;
     }
 
@@ -104,6 +122,7 @@ public partial class TaskEditorViewModel : ObservableObject
         NewCategoryName = string.Empty;
         RebuildParents(task.ParentId);
         _environmentId = task.EnvironmentId;
+        Environment = Environments.FirstOrDefault(e => e.Id == task.EnvironmentId) ?? NoEnvironment;
         Error = null;
     }
 
@@ -145,7 +164,8 @@ public partial class TaskEditorViewModel : ObservableObject
             EstimateMin = estimate,
             RecurrenceRule = Recurrence?.Value,
             CategoryId = categoryId,
-            EnvironmentId = _environmentId,
+            EnvironmentId = Environment is { Id: { } envId } ? envId
+                : Environments.Any(e => e.Id == _environmentId) ? null : _environmentId,
             ParentId = Parent?.Id
         };
         Error = null;

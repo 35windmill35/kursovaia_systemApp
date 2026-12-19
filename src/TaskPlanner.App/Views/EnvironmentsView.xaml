@@ -1,0 +1,62 @@
+<UserControl x:Class="TaskPlanner.App.Views.EnvironmentsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:TaskPlanner.App.ViewModels"
+             xmlns:views="clr-namespace:TaskPlanner.App.Views"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:EnvironmentsViewModel}"
+             d:DesignWidth="1000" d:DesignHeight="600">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Список шаблонов -->
+        <Border Style="{StaticResource Panel}" Margin="0,0,12,0">
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                    <Button Content="Новое окружение" Style="{StaticResource PrimaryButton}" Command="{Binding NewCommand}" />
+                    <Button Content="Удалить" Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" />
+                </WrapPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Text="Шаблоны" />
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" FontSize="12" Margin="0,0,0,8"
+                           Text="Набор программ, файлов, папок и сайтов, который открывается по кнопке «Начать работу»." />
+                <ListBox ItemsSource="{Binding Environments}" SelectedItem="{Binding Selected}"
+                         DisplayMemberPath="Name" BorderThickness="0" Background="Transparent" />
+            </DockPanel>
+        </Border>
+
+        <!-- Редактор шаблона -->
+        <Border Grid.Column="1" Style="{StaticResource Panel}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <TextBlock Style="{StaticResource ErrorText}" Text="{Binding Error}"
+                               Visibility="{Binding Error, Converter={StaticResource NullToVisibility}}" />
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0" Text="{Binding Status}"
+                               Visibility="{Binding Status, Converter={StaticResource NullToVisibility}}" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Сохранить" Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" />
+                    </WrapPanel>
+                </StackPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="720" HorizontalAlignment="Left" Margin="0,0,8,0">
+                        <TextBlock Style="{StaticResource SectionHeader}" Text="{Binding Header}" />
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Название *" />
+                        <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,6"
+                                   Text="Ресурсы — открываются сверху вниз" />
+                        <views:ResourceListView DataContext="{Binding Resources}" />
+
+                        <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="0,10,0,0"
+                                   Text="Если программа уже открыта, её окно выводится на передний план, вторая копия не запускается. При «Завершить работу» закрываются только программы, которые открыл планировщик." />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

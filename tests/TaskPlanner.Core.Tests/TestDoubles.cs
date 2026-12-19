@@ -10,6 +10,47 @@ public sealed class FakeClock(DateTimeOffset now) : IClock
     public DateTimeOffset Now { get; set; } = now;
 }
 
+/// <summary>План и события календаря в памяти.</summary>
+public sealed class InMemoryPlanRepository : TaskPlanner.Core.Planning.IPlanRepository
+{
+    public List<PlanSlot> Slots { get; } = new();
+    public List<CalendarEvent> Events { get; } = new();
+
+    public Task<IReadOnlyList<PlanSlot>> ListSlotsAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PlanSlot>>(Slots.ToList());
+
+    public Task ReplaceAutoSlotsAsync(IReadOnlyList<PlanSlot> slots, CancellationToken ct = default)
+    {
+        Slots.RemoveAll(s => !s.IsFixed);
+        Slots.AddRange(slots);
+        return Task.CompletedTask;
+    }
+
+    public Task SetFixedAsync(Guid slotId, bool isFixed, CancellationToken ct = default)
+    {
+        Slots.Single(s => s.Id == slotId).IsFixed = isFixed;
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<CalendarEvent>>(Events.Where(e => e.EndAt > from && e.StartAt < to).ToList());
+}
+
+/// <summary>Настройки в памяти.</summary>
+public sealed class InMemorySettingsStore(TaskPlanner.Core.Planning.PlannerSettings? initial = null)
+    : TaskPlanner.Core.Planning.ISettingsStore
+{
+    public TaskPlanner.Core.Planning.PlannerSettings Current { get; private set; } = initial ?? new();
+
+    public Task<TaskPlanner.Core.Planning.PlannerSettings> LoadAsync(CancellationToken ct = default) => Task.FromResult(Current);
+
+    public Task SaveAsync(TaskPlanner.Core.Planning.PlannerSettings settings, CancellationToken ct = default)
+    {
+        Current = settings;
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>Зависимости в памяти.</summary>
 public sealed class InMemoryDependencyRepository : IDependencyRepository
 {

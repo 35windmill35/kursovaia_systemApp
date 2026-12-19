@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using TaskPlanner.App.Services;
 using TaskPlanner.Core.Abstractions;
 using TaskPlanner.Core.Entities;
+using TaskPlanner.Core.Environments;
 using TaskPlanner.Core.Services;
 
 namespace TaskPlanner.App.ViewModels;
@@ -15,15 +16,19 @@ public partial class TasksViewModel : PageViewModel
 
     private readonly TaskService _service;
     private readonly DependencyService _dependencies;
+    private readonly EnvironmentService _environments;
     private readonly IDialogService _dialogs;
     private readonly IClock _clock;
     private CancellationTokenSource? _searchDebounce;
     private bool _suppressReload;
 
-    public TasksViewModel(TaskService service, DependencyService dependencies, IDialogService dialogs, IClock clock)
+    public TasksViewModel(TaskService service, DependencyService dependencies, EnvironmentService environments,
+        IDialogService dialogs, IClock clock)
     {
         _service = service;
         _dependencies = dependencies;
+        _environments = environments;
+        TaskResources = new ResourceListViewModel(dialogs);
         _dialogs = dialogs;
         _clock = clock;
         _selectedCategoryFilter = AllCategories;
@@ -36,6 +41,9 @@ public partial class TasksViewModel : PageViewModel
     public ObservableCollection<CategoryOption> CategoryFilters { get; } = [AllCategories];
     public IReadOnlyList<Option<TaskItemStatus?>> StatusFilters => Options.StatusFilters;
     public TaskEditorViewModel Editor { get; } = new();
+
+    /// <summary>Собственные ресурсы задачи — открываются вместе с ресурсами окружения (ФТ-7).</summary>
+    public ResourceListViewModel TaskResources { get; }
 
     // --- Зависимости редактируемой задачи (ФТ-5) ---
     public ObservableCollection<DependencyItem> Predecessors { get; } = [];
@@ -83,6 +91,7 @@ public partial class TasksViewModel : PageViewModel
         if (value != null)
             Editor.Load(value.Task);
         _ = LoadDependenciesAsync(value?.Id);
+        _ = LoadTaskResourcesAsync(value?.Id);
     }
 
     [RelayCommand]
@@ -90,6 +99,7 @@ public partial class TasksViewModel : PageViewModel
     {
         SelectedTask = null;
         Editor.Clear();
+        TaskResources.Clear();
         _ = LoadDependenciesAsync(null);
     }
 
@@ -123,6 +133,25 @@ public partial class TasksViewModel : PageViewModel
             await _dependencies.RemoveAsync(item.Id, taskId);
             await ReloadAsync(selectId: taskId);
         });
+    }
+
+    private async Task LoadTaskResourcesAsync(Guid? taskId)
+    {
+        if (taskId is not { } id)
+        {
+            TaskResources.Clear();
+            return;
+        }
+        try
+        {
+            var resources = await _environments.GetTaskResourcesAsync(id);
+            if (SelectedTask?.Id == id)
+                TaskResources.Load(resources);
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowError("Не удалось загрузить ресурсы задачи: " + ex.GetBaseException().Message);
+        }
     }
 
     private bool CanAddPredecessor() => Editor.EditingId != null && SelectedDependencyCandidate != null;
@@ -185,9 +214,12 @@ public partial class TasksViewModel : PageViewModel
             if (!Editor.TryBuildDraft(categoryId, out var draft))
                 return;
 
+            var drafts = TaskResources.ToDrafts();
+            EnvironmentService.Validate(drafts); // до сохранения задачи, чтобы не сохранить её наполовину
             var saved = Editor.EditingId is { } id
                 ? await _service.UpdateAsync(id, draft)
                 : await _service.CreateAsync(draft);
+            await _environments.SetTaskResourcesAsync(saved.Id, drafts);
 
             await ReloadAsync(selectId: saved.Id);
         }
@@ -274,6 +306,7 @@ public partial class TasksViewModel : PageViewModel
             var openTasks = await _service.SearchAsync(new TaskFilter());
 
             UpdateCategoryFilters(categories);
+            Editor.SetEnvironments(await _environments.ListAsync());
             Editor.SetLookups(categories, openTasks.Where(t => !t.IsClosed).OrderBy(t => t.Title));
 
             var titles = openTasks.Concat(tasks).DistinctBy(t => t.Id).ToDictionary(t => t.Id, t => t.Title);
