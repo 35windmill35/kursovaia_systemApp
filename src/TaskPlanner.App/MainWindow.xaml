@@ -22,6 +22,9 @@
         <DataTemplate DataType="{x:Type vm:TasksViewModel}">
             <views:TasksView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:GraphViewModel}">
+            <views:GraphView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
             <views:PlaceholderView />
         </DataTemplate>

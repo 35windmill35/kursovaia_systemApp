@@ -54,6 +54,7 @@ public partial class App : Application
                 services.AddSingleton<MainViewModel>();
                 services.AddSingleton<TodayViewModel>();
                 services.AddSingleton<TasksViewModel>();
+                services.AddSingleton<GraphViewModel>();
                 services.AddSingleton<MainWindow>();
             })
             .Build();

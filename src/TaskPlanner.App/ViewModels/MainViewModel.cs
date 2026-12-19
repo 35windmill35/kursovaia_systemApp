@@ -6,16 +6,22 @@ namespace TaskPlanner.App.ViewModels;
 /// <summary>Модель главного окна: боковая навигация и текущий раздел.</summary>
 public partial class MainViewModel : ObservableObject
 {
-    public MainViewModel(TodayViewModel today, TasksViewModel tasks)
+    public MainViewModel(TodayViewModel today, TasksViewModel tasks, GraphViewModel graph)
     {
+        // Нажатие на задачу в графе открывает её в разделе «Задачи».
+        graph.OpenTaskRequested += id =>
+        {
+            tasks.RequestSelection(id);
+            CurrentPage = tasks;
+        };
+
         Navigation =
         [
             today,
             tasks,
             new PlaceholderViewModel("Календарь",
                 "Календарная сетка с перетаскиванием задач и импорт из Google Календаря (ФТ-6) — этап 2."),
-            new PlaceholderViewModel("Граф зависимостей",
-                "Зависимости между задачами, проверка циклов и критический путь (ФТ-5) — этап 2."),
+            graph,
             new PlaceholderViewModel("Окружения",
                 "Шаблоны окружений и команды «Начать работу» / «Завершить работу» (ФТ-7, ФТ-8) — этап 2."),
             new PlaceholderViewModel("Аналитика",

@@ -61,7 +61,17 @@ public partial class TasksViewModel : PageViewModel
     [NotifyCanExecuteChangedFor(nameof(CompleteCommand), nameof(ToggleArchiveCommand), nameof(DeleteCommand))]
     private TaskRow? _selectedTask;
 
-    public override Task ActivateAsync() => ReloadAsync();
+    /// <summary>Задача, которую нужно выбрать при следующем входе в раздел (переход из графа).</summary>
+    private Guid? _pendingSelection;
+
+    public void RequestSelection(Guid taskId) => _pendingSelection = taskId;
+
+    public override Task ActivateAsync()
+    {
+        var select = _pendingSelection;
+        _pendingSelection = null;
+        return ReloadAsync(select);
+    }
 
     partial void OnSearchTextChanged(string value) => DebouncedReload();
     partial void OnSelectedCategoryFilterChanged(CategoryOption? value) => FireAndForgetReload();
