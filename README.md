@@ -13,6 +13,7 @@ TaskPlanner.sln
 │  ├─ TaskPlanner.Core   — сущности, интерфейсы, бизнес-логика и алгоритмы (без внешних зависимостей)
 │  ├─ TaskPlanner.Data   — EF Core + PostgreSQL (Npgsql): AppDbContext, репозитории
 │  └─ TaskPlanner.App    — WPF (MVVM, CommunityToolkit.Mvvm), запуск, DI, окна и разделы
+├─ analytics/            — модуль аналитики на Python (pandas, NumPy), контракт — analytics/README.md
 └─ tests/
    └─ TaskPlanner.Core.Tests — xUnit-тесты ядра
 ```
@@ -24,6 +25,13 @@ TaskPlanner.sln
 
 - Windows 10/11, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), Visual Studio 2022 (или `dotnet` CLI)
 - PostgreSQL 16, запущенный локально
+- Для раздела «Аналитика»: [Python 3.12](https://www.python.org/downloads/) (при установке отметьте «Add python.exe to PATH»)
+  и библиотеки модуля аналитики:
+  ```
+  pip install -r analytics\requirements.txt
+  ```
+  Без Python приложение работает, только на экране «Аналитика» вместо коэффициентов будет сообщение.
+  Если Python установлен не в PATH, укажите путь в `appsettings.Local.json`: `"Analytics": { "PythonPath": "C:\\…\\python.exe" }`.
 
 ## Запуск
 
@@ -43,9 +51,27 @@ TaskPlanner.sln
    dotnet build
    dotnet run --project src/TaskPlanner.App
    ```
-   При первом запуске таблицы создаются автоматически.
+   При первом запуске база и таблицы создаются автоматически, при обновлении приложения схема
+   доводится миграциями EF Core — данные сохраняются.
 
-Тесты: `dotnet test`.
+Тесты: `dotnet test` (проекты `TaskPlanner.Core.Tests` и `TaskPlanner.Data.Tests`) и `python -m pytest` в папке `analytics`.
+
+## Изменение схемы БД
+
+Схема ведётся миграциями EF Core (`src/TaskPlanner.Data/Migrations`). После изменения сущностей или `AppDbContext`:
+
+```
+dotnet tool install --global dotnet-ef --version 8.0.11   # один раз
+dotnet ef migrations add ИмяИзменения --project src/TaskPlanner.Data
+```
+
+Миграция применится сама при следующем запуске приложения. Базы, созданные до появления миграций,
+переводятся на них автоматически (`DatabaseInitializer`).
+
+## Файлы пользователя
+
+Настройки планировщика и подключённые календари хранятся у каждого свои:
+`%LocalAppData%\TaskPlanner\settings.json` и `calendars.json`.
 
 ## Соглашения
 

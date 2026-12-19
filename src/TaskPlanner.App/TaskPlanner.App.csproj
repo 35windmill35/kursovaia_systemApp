@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.0.5" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\TaskPlanner.Core\TaskPlanner.Core.csproj" />
@@ -19,5 +20,12 @@
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="appsettings.Local.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Модуль аналитики на Python копируется рядом с приложением (запускается отдельным процессом, ФТ-9) -->
+    <None Include="..\..\analytics\taskplanner_analytics\**\*.py"
+          Link="analytics\taskplanner_analytics\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\analytics\requirements.txt" Link="analytics\requirements.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

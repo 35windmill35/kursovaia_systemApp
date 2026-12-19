@@ -105,6 +105,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Title).HasMaxLength(500);
             // Повторный импорт не создаёт дубликатов.
             e.HasIndex(x => new { x.CalendarId, x.ExternalEventId }).IsUnique();
+            e.HasOne<TaskItem>().WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.SetNull);
         });
 
         ApplySnakeCase(b);

@@ -52,6 +52,9 @@ public interface IWorkSessionRepository
 
     /// <summary>Незавершённая сессия (осталась, например, после аварийного выхода).</summary>
     Task<WorkSession?> GetOpenAsync(CancellationToken ct = default);
+
+    /// <summary>Сессии, пересекающиеся с окном [from, to), вместе с интервалами активности (для аналитики).</summary>
+    Task<IReadOnlyList<WorkSession>> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
 }
 
 /// <summary>Процесс, открытый в рамках сессии.</summary>

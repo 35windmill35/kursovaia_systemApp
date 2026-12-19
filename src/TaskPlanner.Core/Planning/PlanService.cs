@@ -14,6 +14,9 @@ public interface IPlanRepository
 
     Task SetFixedAsync(Guid slotId, bool isFixed, CancellationToken ct = default);
 
+    /// <summary>Переносит слот на новое время и закрепляет его.</summary>
+    Task MoveSlotAsync(Guid slotId, DateTimeOffset start, DateTimeOffset end, CancellationToken ct = default);
+
     /// <summary>События, пересекающиеся с окном [from, to).</summary>
     Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
 }
@@ -161,7 +164,8 @@ public sealed class PlanService(
             Tasks = open,
             Dependencies = graph,
             CompletedTaskIds = all.Where(t => t.IsClosed).Select(t => t.Id).ToHashSet(),
-            Busy = events.Select(e => new TimeInterval(e.StartAt, e.EndAt)).ToList(),
+            // События, импортированные как задачи, время не блокируют — под них время выделяет планировщик.
+            Busy = events.Where(e => e.TaskId == null).Select(e => new TimeInterval(e.StartAt, e.EndAt)).ToList(),
             FixedSlots = slots.Where(s => s.IsFixed && openIds.Contains(s.TaskId)).ToList()
         };
     }
@@ -170,12 +174,25 @@ public sealed class PlanService(
     public Task SetFixedAsync(Guid slotId, bool isFixed, CancellationToken ct = default) =>
         plans.SetFixedAsync(slotId, isFixed, ct);
 
-    /// <summary>План на день по местному времени: работа над задачами и занятое время, по порядку.</summary>
-    public async Task<IReadOnlyList<AgendaEntry>> GetAgendaAsync(DateOnly day, CancellationToken ct = default)
+    /// <summary>
+    /// Перенос слота мышью в календаре (ФТ-6): длительность сохраняется, слот становится закреплённым,
+    /// чтобы планировщик его больше не двигал.
+    /// </summary>
+    public async Task MoveSlotAsync(Guid slotId, DateTimeOffset newStart, CancellationToken ct = default)
     {
-        var from = At(day);
-        var to = At(day.AddDays(1));
+        var slot = (await plans.ListSlotsAsync(ct)).FirstOrDefault(s => s.Id == slotId)
+                   ?? throw new ValidationException("Интервал плана не найден — план уже перестроен.");
+        var duration = slot.EndAt - slot.StartAt;
+        await plans.MoveSlotAsync(slotId, newStart, newStart + duration, ct);
+    }
 
+    /// <summary>План на день по местному времени: работа над задачами и занятое время, по порядку.</summary>
+    public Task<IReadOnlyList<AgendaEntry>> GetAgendaAsync(DateOnly day, CancellationToken ct = default) =>
+        GetEntriesAsync(At(day), At(day.AddDays(1)), ct);
+
+    /// <summary>Слоты плана и занятое время, пересекающиеся с окном [from, to).</summary>
+    public async Task<IReadOnlyList<AgendaEntry>> GetEntriesAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
+    {
         var byId = (await tasks.ListAsync(new TaskFilter { IncludeArchived = true }, ct)).ToDictionary(t => t.Id);
         var entries = new List<AgendaEntry>();
 
@@ -186,13 +203,13 @@ public sealed class PlanService(
             entries.Add(new AgendaEntry(s.StartAt, s.EndAt, t.Title, AgendaKind.Task, t.Id, s.Id, s.IsFixed, t.IsClosed));
         }
 
-        foreach (var e in await plans.ListEventsAsync(from, to, ct))
+        foreach (var e in (await plans.ListEventsAsync(from, to, ct)).Where(e => e.TaskId == null))
             entries.Add(new AgendaEntry(e.StartAt, e.EndAt, e.Title, AgendaKind.Busy));
 
         return entries.OrderBy(e => e.Start).ThenBy(e => e.Kind).ToList();
     }
 
-    private DateTimeOffset At(DateOnly day)
+    public DateTimeOffset At(DateOnly day)
     {
         var local = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
         return new DateTimeOffset(local, _zone.GetUtcOffset(local));

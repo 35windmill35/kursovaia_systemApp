@@ -7,7 +7,7 @@ namespace TaskPlanner.App.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     public MainViewModel(TodayViewModel today, TasksViewModel tasks, GraphViewModel graph, SettingsViewModel settings,
-        EnvironmentsViewModel environments, SessionViewModel session)
+        EnvironmentsViewModel environments, SessionViewModel session, CalendarViewModel calendar, AnalyticsViewModel analytics)
     {
         Session = session;
         // Начали или завершили работу — обновить открытый раздел (статус задачи, план).
@@ -24,12 +24,10 @@ public partial class MainViewModel : ObservableObject
         [
             today,
             tasks,
-            new PlaceholderViewModel("Календарь",
-                "Календарная сетка с перетаскиванием задач и импорт из Google Календаря (ФТ-6) — этап 2."),
+            calendar,
             graph,
             environments,
-            new PlaceholderViewModel("Аналитика",
-                "Диаграмма Ганта, тепловая карта нагрузки, оценка и факт (ФТ-9) — этап 2."),
+            analytics,
             settings
         ];
     }

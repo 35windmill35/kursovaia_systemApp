@@ -79,4 +79,10 @@ public class CalendarEvent
     public string Title { get; set; } = string.Empty;
     public DateTimeOffset StartAt { get; set; }
     public DateTimeOffset EndAt { get; set; }
+
+    /// <summary>
+    /// Если событие импортировано как задача (режим «как задачи», ФТ-6) — созданная задача.
+    /// Такие события не считаются занятым временем: время под них выделяет планировщик.
+    /// </summary>
+    public Guid? TaskId { get; set; }
 }

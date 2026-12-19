@@ -18,13 +18,15 @@ public partial class ResourceRow : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(TargetHint))]
+    [NotifyPropertyChangedFor(nameof(CanBrowse), nameof(TargetHint), nameof(IsApplication))]
     private Option<ResourceType> _type;
 
     [ObservableProperty] private string _target;
     [ObservableProperty] private string _args;
 
     public bool CanBrowse => Type.Value is ResourceType.Application or ResourceType.File or ResourceType.Folder;
+
+    public bool IsApplication => Type.Value == ResourceType.Application;
 
     public string TargetHint => Type.Value switch
     {
@@ -100,6 +102,16 @@ public partial class ResourceListViewModel(IDialogService dialogs) : ObservableO
             _ => null
         };
         if (path != null)
+            row.Target = path;
+    }
+
+    /// <summary>Выбрать программу из списка установленных (PLAN 2.20).</summary>
+    [RelayCommand]
+    private void PickProgram(ResourceRow? row)
+    {
+        if (row == null)
+            return;
+        if (dialogs.PickInstalledProgram() is { } path)
             row.Target = path;
     }
 

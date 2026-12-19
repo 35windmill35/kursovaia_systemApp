@@ -19,6 +19,12 @@ public interface IDialogService
 
     /// <summary>Выбор папки; null — пользователь отказался.</summary>
     string? PickFolder(string title);
+
+    /// <summary>Куда сохранить файл; null — пользователь отказался.</summary>
+    string? PickSaveFile(string title, string filter, string defaultName);
+
+    /// <summary>Выбор из установленных программ (путь к .exe); null — отказ.</summary>
+    string? PickInstalledProgram();
 }
 
 public sealed class DialogService : IDialogService
@@ -52,6 +58,18 @@ public sealed class DialogService : IDialogService
     {
         var dialog = new OpenFolderDialog { Title = title };
         return dialog.ShowDialog(Owner) == true ? dialog.FolderName : null;
+    }
+
+    public string? PickSaveFile(string title, string filter, string defaultName)
+    {
+        var dialog = new SaveFileDialog { Title = title, Filter = filter, FileName = defaultName, AddExtension = true };
+        return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
+    }
+
+    public string? PickInstalledProgram()
+    {
+        var window = new Views.ProgramPickerWindow { Owner = Owner };
+        return window.ShowDialog() == true ? window.SelectedPath : null;
     }
 
     private static MessageBoxResult Show(string message, string title, MessageBoxButton buttons, MessageBoxImage icon) =>

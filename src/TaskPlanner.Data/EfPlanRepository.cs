@@ -38,6 +38,17 @@ public sealed class EfPlanRepository(IDbContextFactory<AppDbContext> factory) : 
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.IsFixed, isFixed), ct);
     }
 
+    public async Task MoveSlotAsync(Guid slotId, DateTimeOffset start, DateTimeOffset end, CancellationToken ct = default)
+    {
+        var s = start.ToUniversalTime();
+        var e = end.ToUniversalTime();
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await db.PlanSlots.Where(x => x.Id == slotId).ExecuteUpdateAsync(u => u
+            .SetProperty(x => x.StartAt, s)
+            .SetProperty(x => x.EndAt, e)
+            .SetProperty(x => x.IsFixed, true), ct);
+    }
+
     public async Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
     {
         var f = from.ToUniversalTime();

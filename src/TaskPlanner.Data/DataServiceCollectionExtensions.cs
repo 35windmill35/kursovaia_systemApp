@@ -1,8 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using TaskPlanner.Core.Abstractions;
+using TaskPlanner.Core.Analytics;
+using TaskPlanner.Core.Calendar;
 using TaskPlanner.Core.Environments;
+using TaskPlanner.Data.Analytics;
+using TaskPlanner.Data.Calendar;
 using TaskPlanner.Core.Planning;
 
 namespace TaskPlanner.Data;
@@ -19,6 +25,14 @@ public static class DataServiceCollectionExtensions
         services.AddSingleton<IPlanRepository, EfPlanRepository>();
         services.AddSingleton<IEnvironmentRepository, EfEnvironmentRepository>();
         services.AddSingleton<IWorkSessionRepository, EfWorkSessionRepository>();
+        services.AddSingleton<ICalendarRepository, EfCalendarRepository>();
+        services.AddSingleton<IFactorCalculator>(sp => new PythonFactorCalculator(
+            sp.GetService<PythonAnalyticsOptions>() ?? new PythonAnalyticsOptions()));
+        services.AddSingleton<ICalendarSubscriptionStore>(new JsonCalendarSubscriptionStore(
+            settingsPath is null ? JsonCalendarSubscriptionStore.DefaultPath
+                : Path.Combine(Path.GetDirectoryName(settingsPath)!, "calendars.json")));
+        services.AddSingleton<ICalendarSourceReader>(_ => new IcsSourceReader(
+            new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, TimeZoneInfo.Local));
         services.AddSingleton<ISettingsStore>(new JsonSettingsStore(settingsPath ?? JsonSettingsStore.DefaultPath));
         services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
         return services;
@@ -26,15 +40,39 @@ public static class DataServiceCollectionExtensions
 }
 
 /// <summary>
-/// Создаёт схему при первом запуске.
-/// TODO (PLAN 1.10): заменить EnsureCreated на миграции — db.Database.MigrateAsync().
+/// Приводит схему БД к актуальной версии миграциями EF Core (PLAN 1.10).
+/// Базы, созданные ранними версиями приложения через EnsureCreated (таблицы есть, истории миграций нет),
+/// сначала помечаются как прошедшие миграцию Initial — их схема с ней совпадает, — и дальше
+/// получают только новые миграции. Данные при этом не теряются.
 /// </summary>
 public sealed class DatabaseInitializer(IDbContextFactory<AppDbContext> factory) : IDatabaseInitializer
 {
+    public const string InitialMigration = "20261219162350_Initial";
+
     public async Task InitializeAsync(CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
-        await db.Database.EnsureCreatedAsync(ct);
+
+        if (await db.Database.CanConnectAsync(ct) && await IsLegacyDatabaseAsync(db, ct))
+        {
+            var history = db.GetService<IHistoryRepository>();
+            await db.Database.ExecuteSqlRawAsync(history.GetCreateIfNotExistsScript(), ct);
+            await db.Database.ExecuteSqlRawAsync(
+                history.GetInsertScript(new HistoryRow(InitialMigration, ProductInfo.GetVersion())), ct);
+        }
+
+        await db.Database.MigrateAsync(ct);
+    }
+
+    /// <summary>Таблица task есть, а записей о миграциях нет — база создана через EnsureCreated.</summary>
+    private static async Task<bool> IsLegacyDatabaseAsync(AppDbContext db, CancellationToken ct)
+    {
+        if ((await db.Database.GetAppliedMigrationsAsync(ct)).Any())
+            return false;
+        var exists = await db.Database
+            .SqlQueryRaw<bool>("SELECT to_regclass('public.task') IS NOT NULL AS \"Value\"")
+            .SingleAsync(ct);
+        return exists;
     }
 }
 

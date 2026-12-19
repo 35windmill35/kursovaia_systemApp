@@ -7,7 +7,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using TaskPlanner.App.Services;
 using TaskPlanner.App.ViewModels;
+using System.IO;
+using LiveChartsCore;
+using LiveChartsCore.SkiaSharpView;
+using SkiaSharp;
 using TaskPlanner.Core.Abstractions;
+using TaskPlanner.Core.Analytics;
+using TaskPlanner.Data.Analytics;
+using TaskPlanner.Core.Calendar;
 using TaskPlanner.Core.Environments;
 using TaskPlanner.Core.Planning;
 using TaskPlanner.Core.Services;
@@ -37,6 +44,11 @@ public partial class App : Application
         }
 
         UseRussianCulture();
+        // Графики LiveCharts2 рисуются через SkiaSharp: явно берём шрифт с кириллицей, иначе подписи — «квадратики».
+        LiveCharts.Configure(c => c.HasTextSettings(new TextSettings
+        {
+            DefaultTypeface = SKTypeface.FromFamilyName("Segoe UI") ?? SKFontManager.Default.MatchCharacter('Ж')
+        }));
         DispatcherUnhandledException += OnDispatcherUnhandledException;
 
         _host = Host.CreateDefaultBuilder()
@@ -47,6 +59,11 @@ public partial class App : Application
                 var connectionString = context.Configuration.GetConnectionString("Default")
                     ?? throw new InvalidOperationException("Не задана строка подключения ConnectionStrings:Default.");
 
+                services.AddSingleton(new PythonAnalyticsOptions
+                {
+                    PythonPath = context.Configuration["Analytics:PythonPath"],
+                    ModuleDirectory = Path.Combine(AppContext.BaseDirectory, "analytics")
+                });
                 services.AddTaskPlannerData(connectionString);
                 services.AddSingleton<IClock, SystemClock>();
                 services.AddSingleton<TaskService>();
@@ -61,6 +78,18 @@ public partial class App : Application
                 services.AddSingleton<EnvironmentService>();
                 services.AddSingleton<IProcessLauncher, WindowsProcessLauncher>();
                 services.AddSingleton<WorkSessionService>();
+                services.AddSingleton<CalendarImportService>();
+                services.AddSingleton<CalendarSyncService>();
+                services.AddSingleton<TaskCsvService>();
+                services.AddSingleton<CalendarAutoSync>();
+                services.AddSingleton(sp => new AnalyticsService(
+                    sp.GetRequiredService<ITaskRepository>(),
+                    sp.GetRequiredService<IWorkSessionRepository>(),
+                    sp.GetRequiredService<IPlanRepository>(),
+                    sp.GetRequiredService<IDependencyRepository>(),
+                    sp.GetRequiredService<IFactorCalculator>(),
+                    sp.GetRequiredService<IClock>(),
+                    TimeZoneInfo.Local));
                 services.AddSingleton<IDialogService, DialogService>();
 
                 services.AddSingleton<MainViewModel>();
@@ -70,6 +99,8 @@ public partial class App : Application
                 services.AddSingleton<SettingsViewModel>();
                 services.AddSingleton<EnvironmentsViewModel>();
                 services.AddSingleton<SessionViewModel>();
+                services.AddSingleton<CalendarViewModel>();
+                services.AddSingleton<AnalyticsViewModel>();
                 services.AddSingleton<MainWindow>();
             })
             .Build();
@@ -97,6 +128,7 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
         await _host.Services.GetRequiredService<MainViewModel>().InitializeAsync();
+        _host.Services.GetRequiredService<CalendarAutoSync>().Start();
     }
 
     protected override async void OnExit(ExitEventArgs e)

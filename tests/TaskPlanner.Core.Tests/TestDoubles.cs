@@ -32,6 +32,15 @@ public sealed class InMemoryPlanRepository : TaskPlanner.Core.Planning.IPlanRepo
         return Task.CompletedTask;
     }
 
+    public Task MoveSlotAsync(Guid slotId, DateTimeOffset start, DateTimeOffset end, CancellationToken ct = default)
+    {
+        var slot = Slots.Single(s => s.Id == slotId);
+        slot.StartAt = start;
+        slot.EndAt = end;
+        slot.IsFixed = true;
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<CalendarEvent>> ListEventsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<CalendarEvent>>(Events.Where(e => e.EndAt > from && e.StartAt < to).ToList());
 }

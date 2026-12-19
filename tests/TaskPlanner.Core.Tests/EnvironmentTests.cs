@@ -58,6 +58,9 @@ public sealed class InMemoryWorkSessionRepository : IWorkSessionRepository
 
     public Task<WorkSession?> GetOpenAsync(CancellationToken ct = default) =>
         Task.FromResult(Sessions.FirstOrDefault(s => s.EndedAt == null));
+
+    public Task<IReadOnlyList<WorkSession>> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<WorkSession>>(Sessions.Where(s => s.StartedAt < to && (s.EndedAt == null || s.EndedAt > from)).ToList());
 }
 
 /// <summary>

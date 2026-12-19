@@ -29,11 +29,18 @@
                                           SelectedItem="{Binding Type}" Margin="0,0,6,0" />
                                 <TextBox Grid.Column="1" Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}"
                                          ToolTip="{Binding TargetHint}" />
-                                <Button Grid.Column="2" Content="…" Margin="6,0,0,0" Padding="8,0" MinHeight="26"
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <Button Content="★" Margin="6,0,0,0" Padding="8,0" MinHeight="26"
+                                        ToolTip="Выбрать из установленных программ"
+                                        Visibility="{Binding IsApplication, Converter={StaticResource BoolToVisibility}}"
+                                        Command="{Binding DataContext.PickProgramCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" />
+                                <Button Content="…" Margin="4,0,0,0" Padding="8,0" MinHeight="26"
                                         ToolTip="Выбрать на диске"
                                         Visibility="{Binding CanBrowse, Converter={StaticResource BoolToVisibility}}"
                                         Command="{Binding DataContext.BrowseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding}" />
+                                </StackPanel>
                             </Grid>
                             <Grid Margin="0,4,0,0">
                                 <Grid.ColumnDefinitions>

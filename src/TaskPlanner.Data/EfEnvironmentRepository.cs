@@ -105,6 +105,18 @@ public sealed class EfWorkSessionRepository(IDbContextFactory<AppDbContext> fact
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.EndedAt, utc), ct);
     }
 
+    public async Task<IReadOnlyList<WorkSession>> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
+    {
+        var f = from.ToUniversalTime();
+        var t = to.ToUniversalTime();
+        await using var db = await factory.CreateDbContextAsync(ct);
+        return await db.WorkSessions.AsNoTracking()
+            .Include(s => s.Intervals)
+            .Where(s => s.StartedAt < t && (s.EndedAt == null || s.EndedAt > f))
+            .OrderBy(s => s.StartedAt)
+            .ToListAsync(ct);
+    }
+
     public async Task<WorkSession?> GetOpenAsync(CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
