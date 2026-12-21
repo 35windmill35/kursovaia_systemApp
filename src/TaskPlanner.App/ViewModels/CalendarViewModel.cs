@@ -49,8 +49,68 @@ public partial class CalendarViewModel(
     CalendarSyncService calendars,
     TaskCsvService csv,
     IDialogService dialogs,
-    IClock clock) : PageViewModel
+    IClock clock,
+    Services.Google.GoogleSignIn google) : PageViewModel
 {
+    // ------------------------------------------------------------------ Google Календарь (PLAN 2.14)
+
+    [ObservableProperty] private bool _isGoogleSignedIn;
+    [ObservableProperty] private string _googleStatus = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GoogleSignInCommand))]
+    private bool _isGoogleBusy;
+
+    private void RefreshGoogle()
+    {
+        IsGoogleSignedIn = google.IsSignedIn;
+        GoogleStatus = !google.IsConfigured
+            ? "Не настроен OAuth-клиент: Google:ClientId и Google:ClientSecret в appsettings.Local.json."
+            : IsGoogleSignedIn ? "Вход выполнен, основной календарь подключён." : "Вход не выполнен.";
+    }
+
+    /// <summary>Вход через браузер; затем основной календарь подключается и сразу импортируется.</summary>
+    [RelayCommand(CanExecute = nameof(CanGoogleSignIn))]
+    private async Task GoogleSignInAsync()
+    {
+        IsGoogleBusy = true;
+        SubscriptionError = null;
+        GoogleStatus = "Откройте браузер и разрешите доступ к календарю…";
+        try
+        {
+            await google.SignInAsync();
+            var existing = (await calendars.ListAsync()).FirstOrDefault(s => s.Source == GoogleOAuth.PrimarySource);
+            var sub = existing ?? await calendars.AddAsync("Google Календарь", GoogleOAuth.PrimarySource,
+                CalendarImportMode.Busy, includeAllDay: false);
+            var result = await calendars.SyncAsync(sub.Id);
+            await planner.ReplanAsync();
+            Status = $"Google Календарь подключён: {result}.";
+        }
+        catch (Exception ex)
+        {
+            SubscriptionError = ex.GetBaseException().Message;
+        }
+        finally
+        {
+            IsGoogleBusy = false;
+            RefreshGoogle();
+        }
+        await LoadSubscriptionsAsync();
+        await LoadWeekAsync();
+    }
+
+    private bool CanGoogleSignIn() => !IsGoogleBusy;
+
+    [RelayCommand]
+    private void GoogleSignOut()
+    {
+        if (!dialogs.Confirm("Выйти из Google? Импортированные события останутся до следующего обновления; " +
+                             "чтобы убрать их из плана, отключите календарь «Google Календарь»."))
+            return;
+        google.SignOut();
+        RefreshGoogle();
+    }
+
     public const double TimeColumnWidth = 52;
     public const double DayWidth = 150;
     public const double HourHeight = 52;
@@ -98,6 +158,7 @@ public partial class CalendarViewModel(
         }
         await LoadWeekAsync();
         await LoadSubscriptionsAsync();
+        RefreshGoogle();
     }
 
     // ------------------------------------------------------------------ неделя

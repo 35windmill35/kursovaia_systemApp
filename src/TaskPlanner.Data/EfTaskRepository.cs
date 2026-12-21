@@ -74,6 +74,19 @@ public sealed class EfTaskRepository(IDbContextFactory<AppDbContext> factory) : 
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task RenameCategoryAsync(Guid id, string name, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await db.Categories.Where(c => c.Id == id).ExecuteUpdateAsync(u => u.SetProperty(c => c.Name, name), ct);
+    }
+
+    /// <summary>У задач категория сбрасывается внешним ключом ON DELETE SET NULL.</summary>
+    public async Task DeleteCategoryAsync(Guid id, CancellationToken ct = default)
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        await db.Categories.Where(c => c.Id == id).ExecuteDeleteAsync(ct);
+    }
+
     /// <summary>
     /// Копия задачи без навигационных свойств, чтобы EF Core не пытался
     /// вставить/обновить связанную категорию, родителя или подзадачи.

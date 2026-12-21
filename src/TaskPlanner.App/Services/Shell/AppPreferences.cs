@@ -1,12 +1,16 @@
 using System.IO;
 using System.Text.Json;
 using TaskPlanner.Core.Monitoring;
+using TaskPlanner.App.Services;
 
 namespace TaskPlanner.App.Services.Shell;
 
 /// <summary>Настройки поведения программы в Windows (раздел «Настройки» → «Система»).</summary>
 public sealed record AppPreferences
 {
+    /// <summary>Оформление: светлое, тёмное или как в Windows (PLAN 1.21).</summary>
+    public AppTheme Theme { get; init; } = AppTheme.Light;
+
     /// <summary>Крестик окна сворачивает программу в трей, а не закрывает её.</summary>
     public bool CloseToTray { get; init; } = true;
 
@@ -39,6 +43,21 @@ public sealed record AppPreferences
 
     /// <summary>Длительность фокуса по умолчанию, минут; 0 — до конца работы.</summary>
     public int FocusDefaultMin { get; init; } = 50;
+
+    // ---------- Резервные копии (PLAN 1.11) ----------
+
+    /// <summary>Раз в сутки автоматически сохранять копию базы.</summary>
+    public bool BackupAuto { get; init; } = true;
+
+    public string BackupFolder { get; init; } = DefaultBackupFolder;
+
+    /// <summary>Сколько последних копий хранить.</summary>
+    public int BackupKeep { get; init; } = 10;
+
+    public DateTimeOffset? BackupLastAt { get; init; }
+
+    public static string DefaultBackupFolder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "TaskPlanner", "Backups");
 
     public MonitoringSettings ToMonitoringSettings() => new()
     {

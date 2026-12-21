@@ -40,13 +40,35 @@ public partial class AnalyticsViewModel(
     public const double GanttRowHeight = 28;
     private const double GanttHourWidth = 7;
 
-    // Монохромная палитра графиков: чёрный, оттенки серого
-    private static readonly SKColor Accent = SKColor.Parse("#111111");
-    private static readonly SKColor AccentSoft = SKColor.Parse("#C9C9C9");
-    private static readonly SKColor Danger = SKColor.Parse("#8A8A8A");
-    private static readonly SKColor Muted = SKColor.Parse("#7C7C7C");
-    private static readonly SKColor[] Palette = new[]
-        { "#111111", "#5C5C5C", "#9A9A9A", "#C9C9C9", "#2E2E2E", "#7A7A7A", "#B3B3B3", "#E0E0E0" }.Select(SKColor.Parse).ToArray();
+    // Монохромная палитра графиков берётся из текущей темы (светлой или тёмной) при каждом построении
+    private static SKColor Accent => Res("AccentBrush", "#111111");
+    private static SKColor AccentSoft => Res("TrackBrush", "#C9C9C9");
+    private static SKColor Danger => Res("PriorityNormalBrush", "#8A8A8A");
+    private static SKColor Muted => Res("MutedTextBrush", "#7C7C7C");
+    private static SKColor Panel => Res("PanelBackgroundBrush", "#FFFFFF");
+
+    /// <summary>Оттенки от акцентного цвета к фону карточки — различимы в обеих темах.</summary>
+    private static SKColor[] Palette =>
+        new[] { 0.0, 0.35, 0.6, 0.8, 0.15, 0.5, 0.7, 0.9 }.Select(t => Mix(Accent, Panel, t)).ToArray();
+
+    private static SKColor Res(string key, string fallback) =>
+        System.Windows.Application.Current?.TryFindResource(key) is System.Windows.Media.SolidColorBrush b
+            ? new SKColor(b.Color.R, b.Color.G, b.Color.B, b.Color.A)
+            : SKColor.Parse(fallback);
+
+    private static SKColor Mix(SKColor a, SKColor b, double t) => new(
+        (byte)(a.Red + (b.Red - a.Red) * t), (byte)(a.Green + (b.Green - a.Green) * t), (byte)(a.Blue + (b.Blue - a.Blue) * t));
+
+    /// <summary>Подписи осей и легенд — цветом текста темы (иначе на тёмном фоне их не видно).</summary>
+    private static Axis StyledAxis(Axis axis)
+    {
+        axis.LabelsPaint = new SolidColorPaint(Muted);
+        axis.NamePaint = new SolidColorPaint(Muted);
+        axis.SeparatorsPaint = new SolidColorPaint(Res("SoftBorderBrush", "#EAEAEA"));
+        return axis;
+    }
+
+    [ObservableProperty] private SolidColorPaint _legendPaint = new(SKColor.Parse("#111111"));
 
     public override string Title => "Аналитика";
     public override string Icon => "\uE9D2";
@@ -120,6 +142,7 @@ public partial class AnalyticsViewModel(
         {
             var now = clock.Now;
             var from = now.AddDays(-Period.Value);
+            LegendPaint = new SolidColorPaint(Res("TextBrush", "#111111"));
             var report = await analytics.BuildReportAsync(from, now);
             ShowSummary(report);
             ShowEstimates(report);
@@ -204,8 +227,8 @@ public partial class AnalyticsViewModel(
                 Fill = new SolidColorPaint(Accent), MaxBarWidth = 22
             }
         ];
-        EstimateXAxes = [new Axis { Labels = items.Select(i => Short(i.Title, 14)).ToArray(), LabelsRotation = 30, TextSize = 11 }];
-        EstimateYAxes = [new Axis { MinLimit = 0, Name = "минуты", NameTextSize = 11, TextSize = 11 }];
+        EstimateXAxes = [StyledAxis(new Axis { Labels = items.Select(i => Short(i.Title, 14)).ToArray(), LabelsRotation = 30, TextSize = 11 })];
+        EstimateYAxes = [StyledAxis(new Axis { MinLimit = 0, Name = "минуты", NameTextSize = 11, TextSize = 11 })];
     }
 
     private void ShowFactors(FactorResult result, int observations)
@@ -277,11 +300,11 @@ public partial class AnalyticsViewModel(
             {
                 Name = "Минуты работы",
                 Values = points,
-                HeatMap = [SKColor.Parse("#F3F3F3").AsLvcColor(), AccentSoft.AsLvcColor(), Accent.AsLvcColor()]
+                HeatMap = [Res("InputBackgroundBrush", "#F3F3F3").AsLvcColor(), AccentSoft.AsLvcColor(), Accent.AsLvcColor()]
             }
         ];
-        HeatXAxes = [new Axis { Labels = Enumerable.Range(0, 24).Select(h => h.ToString("00")).ToArray(), TextSize = 10 }];
-        HeatYAxes = [new Axis { Labels = DayShort.Reverse().ToArray(), TextSize = 11 }];
+        HeatXAxes = [StyledAxis(new Axis { Labels = Enumerable.Range(0, 24).Select(h => h.ToString("00")).ToArray(), TextSize = 10 })];
+        HeatYAxes = [StyledAxis(new Axis { Labels = DayShort.Reverse().ToArray(), TextSize = 11 })];
     }
 
     private void ShowGantt(GanttChart chart, DateTimeOffset now)

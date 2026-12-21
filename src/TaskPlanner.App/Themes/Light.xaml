@@ -18,6 +18,10 @@
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#E4E4E4" />
     <SolidColorBrush x:Key="SelectionBrush" Color="#E4E4E4" />
 
+    <!-- Элементы поверх акцентной (чёрной) карточки: панель сессии -->
+    <SolidColorBrush x:Key="OnAccentBorderBrush" Color="#59FFFFFF" />
+    <SolidColorBrush x:Key="OnAccentSoftBrush" Color="#26FFFFFF" />
+
     <!-- Поля ввода и мелкие элементы -->
     <SolidColorBrush x:Key="InputBackgroundBrush" Color="#F3F3F3" />
     <SolidColorBrush x:Key="HoverBrush" Color="#F6F6F6" />

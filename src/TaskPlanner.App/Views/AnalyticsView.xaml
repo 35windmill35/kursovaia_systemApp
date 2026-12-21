@@ -104,7 +104,7 @@
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Text="Оценка и фактическое время" />
                         <Grid Height="280">
-                            <lvc:CartesianChart Series="{Binding EstimateSeries}" XAxes="{Binding EstimateXAxes}"
+                            <lvc:CartesianChart LegendTextPaint="{Binding LegendPaint}" Series="{Binding EstimateSeries}" XAxes="{Binding EstimateXAxes}"
                                                 YAxes="{Binding EstimateYAxes}" LegendPosition="Top" />
                             <TextBlock Style="{StaticResource EmptyOverlay}" Text="{Binding EstimateEmpty}"
                                        Visibility="{Binding EstimateEmpty, Converter={StaticResource NullToVisibility}}" />
@@ -182,7 +182,7 @@
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Text="Время по категориям" />
                         <Grid Height="250">
-                            <lvc:PieChart Series="{Binding CategorySeries}" LegendPosition="Right" />
+                            <lvc:PieChart LegendTextPaint="{Binding LegendPaint}" Series="{Binding CategorySeries}" LegendPosition="Right" />
                             <TextBlock Style="{StaticResource EmptyOverlay}" Text="{Binding CategoryEmpty}"
                                        Visibility="{Binding CategoryEmpty, Converter={StaticResource NullToVisibility}}" />
                         </Grid>
@@ -192,7 +192,7 @@
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Text="Задачи в срок и с опозданием" />
                         <Grid Height="250">
-                            <lvc:PieChart Series="{Binding OnTimeSeries}" LegendPosition="Right" />
+                            <lvc:PieChart LegendTextPaint="{Binding LegendPaint}" Series="{Binding OnTimeSeries}" LegendPosition="Right" />
                             <TextBlock Style="{StaticResource EmptyOverlay}" Text="{Binding OnTimeEmpty}"
                                        Visibility="{Binding OnTimeEmpty, Converter={StaticResource NullToVisibility}}" />
                         </Grid>
@@ -204,7 +204,7 @@
             <Border Style="{StaticResource Panel}" Margin="0,0,0,12">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Text="Тепловая карта нагрузки (день недели × час)" />
-                    <lvc:CartesianChart Height="260" Series="{Binding HeatSeries}" XAxes="{Binding HeatXAxes}"
+                    <lvc:CartesianChart Height="260" LegendTextPaint="{Binding LegendPaint}" Series="{Binding HeatSeries}" XAxes="{Binding HeatXAxes}"
                                         YAxes="{Binding HeatYAxes}" />
                 </DockPanel>
             </Border>

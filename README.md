@@ -5,6 +5,8 @@
 
 Ход работ и распределение пунктов — в [PLAN.md](PLAN.md). **Прежде чем браться за задачу, проверьте её статус там.**
 
+Документация: [руководство пользователя](docs/USER_GUIDE.md) · [руководство тестировщика](docs/TESTING.md).
+
 ## Структура
 
 ```
@@ -14,8 +16,11 @@ TaskPlanner.sln
 │  ├─ TaskPlanner.Data   — EF Core + PostgreSQL (Npgsql): AppDbContext, репозитории
 │  └─ TaskPlanner.App    — WPF (MVVM, CommunityToolkit.Mvvm), запуск, DI, окна и разделы
 ├─ analytics/            — модуль аналитики на Python (pandas, NumPy), контракт — analytics/README.md
+├─ scripts/setup.ps1     — подготовка компьютера: проверка компонентов, строка подключения, сборка
+├─ docs/                 — руководство пользователя и руководство тестировщика
 └─ tests/
-   └─ TaskPlanner.Core.Tests — xUnit-тесты ядра
+   ├─ TaskPlanner.Core.Tests — xUnit-тесты ядра (в т. ч. сценарии из отчёта — ScenarioTests)
+   └─ TaskPlanner.Data.Tests — iCalendar, Google Calendar API, вызов модуля Python
 ```
 
 Зависимости направлены внутрь: `App → Data → Core`, `App → Core`. Ядро не знает ни про WPF, ни про EF Core,
@@ -34,6 +39,12 @@ TaskPlanner.sln
   Если Python установлен не в PATH, укажите путь в `appsettings.Local.json`: `"Analytics": { "PythonPath": "C:\\…\\python.exe" }`.
 
 ## Запуск
+
+**Быстро:** `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1` — скрипт проверит .NET 8, PostgreSQL и Python
+(недостающее предложит поставить через winget), спросит пароль `postgres` (ввод скрыт), запишет `appsettings.Local.json`,
+поставит библиотеки аналитики и соберёт решение. Затем `dotnet run --project src\TaskPlanner.App`.
+
+**Вручную:**
 
 1. Создайте базу (или используйте существующего пользователя):
    ```sql
@@ -103,11 +114,47 @@ dotnet ef migrations add ИмяИзменения --project src/TaskPlanner.Data
 - Настройки — «Настройки → Фокус и учёт времени»; код — `TaskPlanner.Core/Monitoring` (логика, покрыта тестами)
   и `TaskPlanner.App/Services/Monitoring` (Win32).
 
+## Резервные копии (PLAN 1.11)
+
+«Настройки → Резервные копии»: копия раз в сутки (пока программа запущена, в том числе в трее) и кнопка
+«Создать копию сейчас». Копию делает `pg_dump` в формате custom; хранятся последние N файлов
+`taskplanner-ГГГГ-ММ-ДД_ЧЧ-ММ-СС.backup` (чужие файлы в папке не трогаются). `pg_dump` ищется в
+`C:\Program Files\PostgreSQL\<версия>\bin`, затем в PATH; другой путь — `"Backup": { "PgDumpPath": "…" }`
+в `appsettings.Local.json`. Восстановление: `pg_restore -U postgres -d <новая_база> <файл>`.
+
+## Google Календарь (PLAN 2.14)
+
+Вход через OAuth 2.0 для приложений на компьютере: браузер → согласие → ответ на `http://127.0.0.1:<порт>/`,
+код защищён PKCE, доступ только на чтение календаря. Токены хранятся в `%LocalAppData%\TaskPlanner\google.tokens`,
+зашифрованные DPAPI (прочитать их может только этот пользователь Windows). События загружаются через Calendar API v3
+(повторяющиеся разворачивает сервер), подписка хранится как источник `google:primary` и обновляется вместе с остальными.
+
+Настройка (один раз на команду):
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → проект → «APIs & Services» → включить **Google Calendar API**.
+2. «OAuth consent screen» — тип External, добавить свои адреса в Test users.
+3. «Credentials» → «Create credentials» → «OAuth client ID» → тип **Desktop app**.
+4. В `src\TaskPlanner.App\appsettings.Local.json`:
+   ```json
+   "Google": { "ClientId": "….apps.googleusercontent.com", "ClientSecret": "…" }
+   ```
+5. «Календарь» → «Календари…» → «Войти через Google».
+
+Без OAuth-клиента Google Календарь можно подключить секретной ссылкой iCal как обычный `.ics`.
+
+## Оформление и экран (PLAN 1.21, 1.22)
+
+Монохромный дизайн (`Themes/Light.xaml`, `Themes/Dark.xaml` — одинаковые ключи цветов, `Themes/Styles.xaml` — шаблоны
+элементов). Тема переключается в «Настройки → Оформление» без перезапуска; режим «Как в Windows» следует системной теме,
+заголовок окна тоже становится тёмным (DWM). Окно не открывается больше экрана; при ширине окна меньше 1400 px боковая панель
+показывает только значки — интерфейс рассчитан на 1366×768.
+
 ## Файлы пользователя
 
 Хранятся у каждого свои, в `%LocalAppData%\TaskPlanner\`:
 `settings.json` — рабочий график и планировщик, `calendars.json` — подключённые календари,
-`app.json` — поведение в Windows (трей, сочетание клавиш, уведомления, фокус и учёт времени).
+`app.json` — поведение в Windows (тема, трей, сочетание клавиш, уведомления, фокус и учёт времени, резервные копии),
+`google.tokens` — токены Google (DPAPI).
 
 ## Соглашения
 

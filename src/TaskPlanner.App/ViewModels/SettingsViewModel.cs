@@ -5,8 +5,10 @@ using CommunityToolkit.Mvvm.Input;
 using TaskPlanner.App.Services;
 using TaskPlanner.App.Services.Shell;
 using TaskPlanner.App.Services.Monitoring;
+using TaskPlanner.Core.Backup;
 using TaskPlanner.Core.Monitoring;
 using TaskPlanner.Core.Planning;
+using TaskPlanner.Core.Services;
 
 namespace TaskPlanner.App.ViewModels;
 
@@ -35,15 +37,233 @@ public partial class WorkDayRow : ObservableObject
     private static string Format(TimeOnly t) => t.ToString("HH:mm", CultureInfo.InvariantCulture);
 }
 
+/// <summary>Строка списка категорий: название, число задач, переименование на месте.</summary>
+public partial class CategoryRow(Guid id, string name, int taskCount) : ObservableObject
+{
+    public Guid Id { get; } = id;
+    public string Name { get; } = name;
+    public int TaskCount { get; } = taskCount;
+    public string CountText => TaskCount switch
+    {
+        0 => "нет задач",
+        _ => $"задач: {TaskCount}"
+    };
+
+    [ObservableProperty] private bool _isEditing;
+    [ObservableProperty] private string _editName = name;
+}
+
 /// <summary>
 /// Раздел «Настройки»: рабочий график и параметры планировщика (ФТ-4, кнопка «Сохранить»)
 /// и поведение в Windows (ФТ-3: автозапуск, трей, сочетание клавиш, уведомления — применяются сразу).
 /// Тема и резервное копирование — пункты 1.21 и 1.11 плана.
 /// </summary>
-public partial class SettingsViewModel(PlanService planner, IDialogService dialogs, SystemIntegration system) : PageViewModel
+public partial class SettingsViewModel(PlanService planner, IDialogService dialogs, SystemIntegration system,
+    TaskService tasks, BackupScheduler backups) : PageViewModel
 {
+    // ---------- Резервные копии (PLAN 1.11) ----------
+
+    public IReadOnlyList<Option<int>> BackupKeepOptions { get; } =
+        [new(5, "5 последних"), new(10, "10 последних"), new(30, "30 последних")];
+
+    [ObservableProperty] private bool _backupAuto;
+    [ObservableProperty] private string _backupFolder = string.Empty;
+    [ObservableProperty] private Option<int>? _backupKeep;
+    [ObservableProperty] private string _backupStatus = string.Empty;
+    [ObservableProperty] private bool _backupFailed;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BackupNowCommand))]
+    private bool _backupBusy;
+
+    private bool _backupSubscribed;
+
+    private void FillBackup()
+    {
+        if (!_backupSubscribed)
+        {
+            backups.StatusChanged += RefreshBackupStatus;
+            _backupSubscribed = true;
+        }
+        _fillingSystem = true;
+        try
+        {
+            var p = system.Preferences;
+            BackupAuto = p.BackupAuto;
+            BackupFolder = p.BackupFolder;
+            BackupKeep = BackupKeepOptions.FirstOrDefault(o => o.Value == p.BackupKeep)
+                         ?? new Option<int>(p.BackupKeep, $"{p.BackupKeep} последних");
+        }
+        finally
+        {
+            _fillingSystem = false;
+        }
+        RefreshBackupStatus();
+    }
+
+    private void RefreshBackupStatus()
+    {
+        BackupBusy = backups.IsRunning;
+        var last = system.Preferences.BackupLastAt;
+        BackupFailed = backups.LastResult is { Success: false };
+        BackupStatus = backups.IsRunning
+            ? "Создаётся копия…"
+            : backups.LastResult is { Success: false, Error: { } error }
+                ? "Копия не создана: " + error
+                : last is { } t
+                    ? $"Последняя копия: {t.ToLocalTime():dd.MM.yyyy HH:mm}" +
+                      (backups.LastResult is { Success: true } r ? $" ({BackupPolicy.FormatSize(r.SizeBytes)})" : string.Empty)
+                    : "Копий ещё не было.";
+    }
+
+    partial void OnBackupAutoChanged(bool value) => UpdateSystem(p => p with { BackupAuto = value });
+
+    partial void OnBackupKeepChanged(Option<int>? value)
+    {
+        if (value != null)
+            UpdateSystem(p => p with { BackupKeep = value.Value });
+    }
+
+    [RelayCommand(CanExecute = nameof(CanBackup))]
+    private async Task BackupNowAsync()
+    {
+        await backups.RunNowAsync();
+        RefreshBackupStatus();
+    }
+
+    private bool CanBackup() => !BackupBusy;
+
+    [RelayCommand]
+    private void PickBackupFolder()
+    {
+        if (dialogs.PickFolder("Папка для резервных копий") is not { } folder)
+            return;
+        BackupFolder = folder;
+        UpdateSystem(p => p with { BackupFolder = folder });
+    }
+
+    [RelayCommand]
+    private void OpenBackupFolder()
+    {
+        try
+        {
+            backups.OpenFolder();
+        }
+        catch (Exception ex)
+        {
+            dialogs.ShowError("Не удалось открыть папку: " + ex.GetBaseException().Message);
+        }
+    }
+
+    // ---------- Категории (PLAN 1.7) ----------
+
+    public ObservableCollection<CategoryRow> Categories { get; } = [];
+    [ObservableProperty] private string _newCategoryName = string.Empty;
+    [ObservableProperty] private string? _categoryError;
+
+    private async Task LoadCategoriesAsync()
+    {
+        try
+        {
+            var usage = await tasks.GetCategoryUsageAsync();
+            Categories.Clear();
+            foreach (var (category, count) in usage)
+                Categories.Add(new CategoryRow(category.Id, category.Name, count));
+        }
+        catch (Exception ex)
+        {
+            CategoryError = "Не удалось загрузить категории: " + ex.GetBaseException().Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddCategoryAsync()
+    {
+        await RunCategoryAsync(async () =>
+        {
+            if (Categories.Any(c => string.Equals(c.Name, NewCategoryName.Trim(), StringComparison.OrdinalIgnoreCase)))
+                throw new Core.Services.ValidationException($"Категория «{NewCategoryName.Trim()}» уже есть.");
+            await tasks.GetOrCreateCategoryAsync(NewCategoryName);
+            NewCategoryName = string.Empty;
+        });
+    }
+
+    [RelayCommand]
+    private void BeginRename(CategoryRow? row)
+    {
+        if (row == null)
+            return;
+        foreach (var r in Categories)
+            r.IsEditing = false;
+        row.EditName = row.Name;
+        row.IsEditing = true;
+        CategoryError = null;
+    }
+
+    [RelayCommand]
+    private async Task SaveRenameAsync(CategoryRow? row)
+    {
+        if (row == null)
+            return;
+        await RunCategoryAsync(() => tasks.RenameCategoryAsync(row.Id, row.EditName));
+    }
+
+    [RelayCommand]
+    private void CancelRename(CategoryRow? row)
+    {
+        if (row != null)
+            row.IsEditing = false;
+        CategoryError = null;
+    }
+
+    [RelayCommand]
+    private async Task DeleteCategoryAsync(CategoryRow? row)
+    {
+        if (row == null)
+            return;
+        var question = row.TaskCount > 0
+            ? $"Удалить категорию «{row.Name}»? Задачи ({row.TaskCount}) останутся, но без категории."
+            : $"Удалить категорию «{row.Name}»?";
+        if (!dialogs.Confirm(question))
+            return;
+        await RunCategoryAsync(() => tasks.DeleteCategoryAsync(row.Id));
+    }
+
+    private async Task RunCategoryAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            CategoryError = null;
+            await LoadCategoriesAsync();
+        }
+        catch (Core.Services.ValidationException ex)
+        {
+            CategoryError = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            dialogs.ShowError("Не удалось изменить категории: " + ex.GetBaseException().Message);
+        }
+    }
+
     public override string Title => "Настройки";
     public override string Icon => "\uE713";
+
+    // ---------- Оформление (PLAN 1.21) ----------
+
+    public IReadOnlyList<Option<AppTheme>> Themes { get; } =
+        [new(AppTheme.Light, "Светлая"), new(AppTheme.Dark, "Тёмная"), new(AppTheme.System, "Как в Windows")];
+
+    [ObservableProperty] private Option<AppTheme>? _theme;
+
+    partial void OnThemeChanged(Option<AppTheme>? value)
+    {
+        if (value == null || _fillingSystem)
+            return;
+        ThemeManager.Apply(value.Value);
+        UpdateSystem(p => p with { Theme = value.Value });
+    }
 
     // ---------- Система (ФТ-3) ----------
 
@@ -174,6 +394,7 @@ public partial class SettingsViewModel(PlanService planner, IDialogService dialo
         try
         {
             var p = system.Preferences;
+            Theme = Themes.First(o => o.Value == p.Theme);
             Autostart = SystemIntegration.IsAutostartEnabled;
             CloseToTray = p.CloseToTray;
             HotkeyEnabled = p.QuickAddHotkeyEnabled;
@@ -318,7 +539,9 @@ public partial class SettingsViewModel(PlanService planner, IDialogService dialo
     public override async Task ActivateAsync()
     {
         FillSystem();
+        FillBackup();
         RefreshRunning();
+        await LoadCategoriesAsync();
         try
         {
             Fill(await planner.GetSettingsAsync());

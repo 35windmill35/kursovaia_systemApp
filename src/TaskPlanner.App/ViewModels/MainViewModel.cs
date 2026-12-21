@@ -45,6 +45,13 @@ public partial class MainViewModel : ObservableObject
             CurrentPage = _tasks;
     }
 
+    /// <summary>Узкое окно (например, экран 1366×768): боковая панель показывает только значки (PLAN 1.22).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LogoMargin))]
+    private bool _isCompactNav;
+
+    public System.Windows.Thickness LogoMargin => IsCompactNav ? new(6, 0, 0, 28) : new(10, 0, 0, 28);
+
     /// <summary>Открыть окно быстрого добавления — подключает приложение (SystemIntegration).</summary>
     public Action? QuickAddRequested { get; set; }
 

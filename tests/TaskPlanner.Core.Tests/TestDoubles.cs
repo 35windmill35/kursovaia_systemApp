@@ -132,4 +132,21 @@ public sealed class InMemoryTaskRepository : ITaskRepository
         _categories.Add(category);
         return Task.CompletedTask;
     }
+
+    public Task RenameCategoryAsync(Guid id, string name, CancellationToken ct = default)
+    {
+        _categories.Single(c => c.Id == id).Name = name;
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteCategoryAsync(Guid id, CancellationToken ct = default)
+    {
+        _categories.RemoveAll(c => c.Id == id);
+        foreach (var t in _tasks.Values.Where(t => t.CategoryId == id))
+        {
+            t.CategoryId = null;
+            t.Category = null;
+        }
+        return Task.CompletedTask;
+    }
 }

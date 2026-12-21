@@ -35,8 +35,17 @@ public static class DataServiceCollectionExtensions
         services.AddSingleton<ICalendarSubscriptionStore>(new JsonCalendarSubscriptionStore(
             settingsPath is null ? JsonCalendarSubscriptionStore.DefaultPath
                 : Path.Combine(Path.GetDirectoryName(settingsPath)!, "calendars.json")));
-        services.AddSingleton<ICalendarSourceReader>(_ => new IcsSourceReader(
-            new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, TimeZoneInfo.Local));
+        // Источник календаря: файл/ссылка .ics или Google Calendar API (PLAN 2.14).
+        // OAuth-клиент и хранилище токенов (DPAPI) регистрирует приложение; без них Google просто не настроен.
+        services.AddSingleton(sp => new GoogleCalendarClient(
+            new HttpClient { Timeout = TimeSpan.FromSeconds(30) },
+            sp.GetService<GoogleClientOptions>() ?? new GoogleClientOptions(null, null),
+            sp.GetService<IGoogleTokenStore>() ?? new MemoryGoogleTokenStore(),
+            sp.GetRequiredService<IClock>(),
+            TimeZoneInfo.Local));
+        services.AddSingleton<ICalendarSourceReader>(sp => new CompositeCalendarSourceReader(
+            new IcsSourceReader(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, TimeZoneInfo.Local),
+            sp.GetRequiredService<GoogleCalendarClient>()));
         services.AddSingleton<ISettingsStore>(new JsonSettingsStore(settingsPath ?? JsonSettingsStore.DefaultPath));
         services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
         return services;

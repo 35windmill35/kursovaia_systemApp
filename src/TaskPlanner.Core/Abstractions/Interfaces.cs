@@ -31,6 +31,10 @@ public interface ITaskRepository
     Task<IReadOnlyList<Category>> ListCategoriesAsync(CancellationToken ct = default);
     Task<Category?> FindCategoryByNameAsync(string name, CancellationToken ct = default);
     Task AddCategoryAsync(Category category, CancellationToken ct = default);
+    Task RenameCategoryAsync(Guid id, string name, CancellationToken ct = default);
+
+    /// <summary>Удаляет категорию; задачи остаются без категории.</summary>
+    Task DeleteCategoryAsync(Guid id, CancellationToken ct = default);
 }
 
 /// <summary>Хранилище зависимостей между задачами.</summary>

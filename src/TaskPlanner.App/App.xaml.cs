@@ -9,6 +9,9 @@ using TaskPlanner.App.Services;
 using TaskPlanner.App.Services.Shell;
 using TaskPlanner.App.Services.Monitoring;
 using TaskPlanner.Core.Monitoring;
+using TaskPlanner.Core.Backup;
+using TaskPlanner.App.Services.Google;
+using TaskPlanner.Data.Backup;
 using TaskPlanner.App.ViewModels;
 using System.IO;
 using LiveChartsCore;
@@ -69,6 +72,11 @@ public partial class App : Application
                     ModuleDirectory = Path.Combine(AppContext.BaseDirectory, "analytics")
                 });
                 services.AddTaskPlannerData(connectionString);
+                // Google Календарь (PLAN 2.14): OAuth-клиент из appsettings.Local.json, токены — DPAPI
+                services.AddSingleton(new GoogleClientOptions(
+                    context.Configuration["Google:ClientId"], context.Configuration["Google:ClientSecret"]));
+                services.AddSingleton<IGoogleTokenStore>(new DpapiGoogleTokenStore(DpapiGoogleTokenStore.DefaultPath));
+                services.AddSingleton<GoogleSignIn>();
                 services.AddSingleton<IClock, SystemClock>();
                 services.AddSingleton<TaskService>();
                 services.AddSingleton<DependencyService>();
@@ -105,6 +113,9 @@ public partial class App : Application
                     sp.GetRequiredService<IClock>(),
                     () => sp.GetRequiredService<QuickAddViewModel>()));
                 services.AddSingleton<MonitoringHost>();
+                services.AddSingleton<IBackupRunner>(new PgDumpRunner(connectionString, context.Configuration["Backup:PgDumpPath"]));
+                services.AddSingleton<BackupService>();
+                services.AddSingleton<BackupScheduler>();
 
                 services.AddSingleton<MainViewModel>();
                 services.AddSingleton<TodayViewModel>();
@@ -138,6 +149,11 @@ public partial class App : Application
             return;
         }
 
+        // Тема до создания окон; тёмный заголовок — каждому окну при загрузке (PLAN 1.21)
+        ThemeManager.Apply(_host.Services.GetRequiredService<SystemIntegration>().Preferences.Theme);
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((s, _) => ThemeManager.ApplyTitleBar((Window)s)));
+
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
         var main = _host.Services.GetRequiredService<MainViewModel>();
@@ -150,6 +166,7 @@ public partial class App : Application
         _system.Start(window, startHidden: e.Args.Contains(Autostart.MinimizedArgument));
         // Учёт активных программ и режим фокуса во время работы (ФТ-10, ФТ-11)
         _host.Services.GetRequiredService<MonitoringHost>().Start();
+        _host.Services.GetRequiredService<BackupScheduler>().Start();
 
         await main.InitializeAsync();
         _host.Services.GetRequiredService<CalendarAutoSync>().Start();

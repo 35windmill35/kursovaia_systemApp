@@ -149,6 +149,37 @@ public sealed class TaskService(ITaskRepository repository, IClock clock)
         return category;
     }
 
+    public const int MaxCategoryLength = 100;
+
+    /// <summary>Категории и число задач в каждой (включая архив) — для управления категориями (PLAN 1.7).</summary>
+    public async Task<IReadOnlyList<(Category Category, int TaskCount)>> GetCategoryUsageAsync(CancellationToken ct = default)
+    {
+        var categories = await repository.ListCategoriesAsync(ct);
+        var tasks = await repository.ListAsync(new TaskFilter { IncludeArchived = true }, ct);
+        var counts = tasks.Where(t => t.CategoryId != null).GroupBy(t => t.CategoryId!.Value)
+            .ToDictionary(g => g.Key, g => g.Count());
+        return categories.Select(c => (c, counts.GetValueOrDefault(c.Id))).ToList();
+    }
+
+    public async Task RenameCategoryAsync(Guid id, string newName, CancellationToken ct = default)
+    {
+        var name = newName?.Trim() ?? string.Empty;
+        if (name.Length == 0)
+            throw new ValidationException("Название категории не может быть пустым.");
+        if (name.Length > MaxCategoryLength)
+            throw new ValidationException($"Название категории длиннее {MaxCategoryLength} символов.");
+        var categories = await repository.ListCategoriesAsync(ct);
+        if (categories.All(c => c.Id != id))
+            throw new ValidationException("Категория не найдена — возможно, её уже удалили.");
+        if (categories.Any(c => c.Id != id && string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
+            throw new ValidationException($"Категория «{name}» уже есть.");
+        await repository.RenameCategoryAsync(id, name, ct);
+    }
+
+    /// <summary>Удаляет категорию. Задачи не удаляются — становятся «без категории».</summary>
+    public Task DeleteCategoryAsync(Guid id, CancellationToken ct = default) =>
+        repository.DeleteCategoryAsync(id, ct);
+
     private async Task<TaskItem> RequireAsync(Guid id, CancellationToken ct) =>
         await repository.GetAsync(id, ct) ?? throw new ValidationException("Задача не найдена — возможно, её уже удалили.");
 

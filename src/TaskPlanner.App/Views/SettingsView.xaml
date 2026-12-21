@@ -23,6 +23,11 @@
 
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                    <!-- Оформление (PLAN 1.21) -->
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="Оформление" />
+                    <ListBox Style="{StaticResource SegmentedList}" Margin="0,0,0,20"
+                             ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" />
+
                     <!-- Система (ФТ-3): применяется сразу, без кнопки «Сохранить» -->
                     <TextBlock Style="{StaticResource SectionHeader}" Text="Система" />
 
@@ -126,6 +131,95 @@
                         <ComboBox Width="150" Margin="8,0,0,0" ItemsSource="{Binding FocusDurations}"
                                   SelectedItem="{Binding FocusDefault}" IsEnabled="{Binding AutoFocus}" />
                     </StackPanel>
+
+                    <!-- Резервные копии (PLAN 1.11) -->
+                    <TextBlock Style="{StaticResource SectionHeader}" Margin="0,26,0,10" Text="Резервные копии" />
+                    <CheckBox Content="Каждый день сохранять копию базы данных" Margin="0,0,0,10"
+                              IsChecked="{Binding BackupAuto}" />
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Text="{Binding BackupFolder, Mode=OneWay}" IsReadOnly="True" ToolTip="{Binding BackupFolder}" />
+                        <Button Grid.Column="1" Content="Выбрать…" Margin="8,0,0,0" Command="{Binding PickBackupFolderCommand}" />
+                        <Button Grid.Column="2" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="9,8"
+                                ToolTip="Открыть папку" Command="{Binding OpenBackupFolderCommand}">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" />
+                        </Button>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Хранить" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox Width="150" ItemsSource="{Binding BackupKeepOptions}" SelectedItem="{Binding BackupKeep}" />
+                        <Button Style="{StaticResource PrimaryButton}" Content="Создать копию сейчас" Margin="12,0,0,0"
+                                Command="{Binding BackupNowCommand}" />
+                    </StackPanel>
+                    <TextBlock Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" Text="{Binding BackupStatus}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding BackupFailed}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <!-- Категории (PLAN 1.7): добавление, переименование на месте, удаление -->
+                    <TextBlock Style="{StaticResource SectionHeader}" Margin="0,26,0,10" Text="Категории" />
+                    <ItemsControl ItemsSource="{Binding Categories}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:CategoryRow}">
+                                <Border Background="{DynamicResource InputBackgroundBrush}" CornerRadius="16"
+                                        Padding="14,6,6,6" Margin="0,0,0,6">
+                                    <Grid>
+                                        <!-- Просмотр -->
+                                        <DockPanel Visibility="{Binding IsEditing, Converter={StaticResource InverseBoolToVisibility}}">
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <Button Style="{StaticResource GhostButton}" ToolTip="Переименовать"
+                                                        Command="{Binding DataContext.BeginRenameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE70F;" />
+                                                </Button>
+                                                <Button Style="{StaticResource GhostButton}" ToolTip="Удалить"
+                                                        Command="{Binding DataContext.DeleteCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}">
+                                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" />
+                                                </Button>
+                                            </StackPanel>
+                                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource MutedText}" FontSize="12"
+                                                       VerticalAlignment="Center" Margin="0,0,12,0" Text="{Binding CountText}" />
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <!-- Переименование -->
+                                        <DockPanel Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}">
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                                                <Button Style="{StaticResource PrimaryButton}" Content="Сохранить" Margin="0,0,6,0"
+                                                        Command="{Binding DataContext.SaveRenameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" />
+                                                <Button Content="Отмена" Margin="0"
+                                                        Command="{Binding DataContext.CancelRenameCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                            <TextBox Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"
+                                                     Background="{DynamicResource PanelBackgroundBrush}" />
+                                        </DockPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBox Width="240" Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}"
+                                 Tag="Новая категория" MaxLength="100" />
+                        <Button Content="Добавить" Margin="8,0,0,0" Command="{Binding AddCategoryCommand}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource ErrorText}" Text="{Binding CategoryError}"
+                               Visibility="{Binding CategoryError, Converter={StaticResource NullToVisibility}}" />
 
                     <!-- Рабочий график -->
                     <TextBlock Style="{StaticResource SectionHeader}" Margin="0,26,0,10" Text="Рабочий график" />

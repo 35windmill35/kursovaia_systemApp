@@ -403,7 +403,7 @@
     <Style x:Key="OnDarkButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
-        <Setter Property="BorderBrush" Value="#59FFFFFF" />
+        <Setter Property="BorderBrush" Value="{DynamicResource OnAccentBorderBrush}" />
         <Setter Property="Margin" Value="0" />
     </Style>
 
@@ -451,6 +451,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource AccentForegroundBrush}" />
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
