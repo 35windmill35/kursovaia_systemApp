@@ -9,6 +9,8 @@ using TaskPlanner.Core.Calendar;
 using TaskPlanner.Core.Environments;
 using TaskPlanner.Data.Analytics;
 using TaskPlanner.Data.Calendar;
+using TaskPlanner.Core.Monitoring;
+using TaskPlanner.Data.Monitoring;
 using TaskPlanner.Core.Planning;
 
 namespace TaskPlanner.Data;
@@ -25,6 +27,8 @@ public static class DataServiceCollectionExtensions
         services.AddSingleton<IPlanRepository, EfPlanRepository>();
         services.AddSingleton<IEnvironmentRepository, EfEnvironmentRepository>();
         services.AddSingleton<IWorkSessionRepository, EfWorkSessionRepository>();
+        services.AddSingleton<IActivityRepository, EfActivityRepository>();
+        services.AddSingleton<IFocusRepository, EfFocusRepository>();
         services.AddSingleton<ICalendarRepository, EfCalendarRepository>();
         services.AddSingleton<IFactorCalculator>(sp => new PythonFactorCalculator(
             sp.GetService<PythonAnalyticsOptions>() ?? new PythonAnalyticsOptions()));

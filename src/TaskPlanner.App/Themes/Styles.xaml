@@ -7,6 +7,7 @@
     <conv:NullToVisibilityConverter x:Key="NullToVisibility" />
     <conv:NullToVisibilityConverter x:Key="NotNullToCollapsed" Invert="True" />
     <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
+    <conv:InverseBoolConverter x:Key="InverseBool" />
 
     <!-- Шрифт значков Windows 10/11 (Segoe MDL2 Assets) -->
     <FontFamily x:Key="IconFont">Segoe MDL2 Assets</FontFamily>

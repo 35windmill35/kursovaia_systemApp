@@ -19,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<WorkSession> WorkSessions => Set<WorkSession>();
     public DbSet<ActivityInterval> ActivityIntervals => Set<ActivityInterval>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
+    public DbSet<FocusPeriod> FocusPeriods => Set<FocusPeriod>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -95,6 +96,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 "end_at IS NULL OR end_at > start_at"));
             e.Property(x => x.ProcessName).HasMaxLength(260).IsRequired();
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+        });
+
+        // Режим фокуса (ФТ-10): досрочные отключения и число заблокированных программ — для статистики
+        b.Entity<FocusPeriod>(e =>
+        {
+            e.ToTable("focus_period", t =>
+            {
+                t.HasCheckConstraint("ck_focus_period_range", "end_at IS NULL OR end_at > start_at");
+                t.HasCheckConstraint("ck_focus_period_planned", "planned_end_at IS NULL OR planned_end_at > start_at");
+                t.HasCheckConstraint("ck_focus_period_blocked", "blocked_count >= 0");
+            });
+            e.HasOne<WorkSession>().WithMany().HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.StartAt);
         });
 
         b.Entity<CalendarEvent>(e =>

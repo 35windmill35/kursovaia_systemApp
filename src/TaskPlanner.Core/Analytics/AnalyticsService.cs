@@ -1,5 +1,6 @@
 using TaskPlanner.Core.Abstractions;
 using TaskPlanner.Core.Entities;
+using TaskPlanner.Core.Monitoring;
 using TaskPlanner.Core.Environments;
 using TaskPlanner.Core.Planning;
 using TaskPlanner.Core.Services;
@@ -53,7 +54,9 @@ public sealed record AnalyticsReport(
     IReadOnlyList<EstimateVsActual> EstimateVsActual,
     OnTimeStats OnTime,
     IReadOnlyList<CategoryTime> TimeByCategory,
-    double[,] Heatmap);
+    double[,] Heatmap,
+    ActivityStats? Activity = null,
+    FocusStats? Focus = null);
 
 /// <summary>Строка диаграммы Ганта: задача и её запланированные интервалы.</summary>
 public sealed record GanttRow(Guid TaskId, string Title, DateTimeOffset Start, DateTimeOffset End,
@@ -74,7 +77,8 @@ public sealed class AnalyticsService(
     IDependencyRepository dependencies,
     IFactorCalculator factors,
     IClock clock,
-    TimeZoneInfo? timeZone = null)
+    TimeZoneInfo? timeZone = null,
+    IFocusRepository? focusPeriods = null)
 {
     public const string NoCategory = "Без категории";
     private readonly TimeZoneInfo _zone = timeZone ?? TimeZoneInfo.Local;
@@ -143,11 +147,25 @@ public sealed class AnalyticsService(
         var onTime = withDeadline.Count(t => t.CompletedAt <= t.DueAt);
         var openOverdue = all.Count(t => !t.IsClosed && t.DueAt is { } due && due < now);
 
+        // ФТ-11: доля времени в посторонних программах (интервалы, обрезанные по окну отчёта)
+        var activity = ActivityStats.Compute(periodSessions.SelectMany(s => s.Intervals)
+            .Select(i => new ActivityInterval
+            {
+                Kind = i.Kind,
+                ProcessName = i.ProcessName,
+                StartAt = Max(i.StartAt, from),
+                EndAt = Min(i.EndAt ?? now, to)
+            }), now);
+        // ФТ-10: включения режима фокуса и досрочные отключения
+        FocusStats? focus = focusPeriods != null
+            ? FocusStats.Compute(await focusPeriods.ListAsync(from, to, ct), now)
+            : null;
+
         return new AnalyticsReport(from, to, Math.Round(total, 1), periodSessions.Count, completed.Count,
             observations, comparison,
             new OnTimeStats(withDeadline.Count, onTime, withDeadline.Count - onTime, openOverdue),
             byCategory.OrderByDescending(kv => kv.Value).Select(kv => new CategoryTime(kv.Key, Math.Round(kv.Value, 1))).ToList(),
-            heatmap);
+            heatmap, activity, focus);
     }
 
     /// <summary>Поправочные коэффициенты по наблюдениям отчёта — через модуль на Python.</summary>

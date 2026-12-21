@@ -68,6 +68,69 @@
                     <TextBlock Style="{StaticResource ErrorText}" Text="{Binding SystemError}"
                                Visibility="{Binding SystemError, Converter={StaticResource NullToVisibility}}" />
 
+                    <!-- Фокус и учёт времени (ФТ-10, ФТ-11): тоже применяется сразу -->
+                    <TextBlock Style="{StaticResource SectionHeader}" Margin="0,26,0,6" Text="Фокус и учёт времени" />
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,10"
+                               Text="Во время работы над задачей планировщик раз в 5 секунд смотрит, какая программа активна. Сохраняются только имена программ и время — без заголовков окон и содержимого; данные остаются на этом компьютере." />
+
+                    <CheckBox Content="Учитывать время по активным программам" Margin="0,0,0,8"
+                              IsChecked="{Binding ActivityMonitoring}" />
+                    <StackPanel Orientation="Horizontal" Margin="24,0,0,14" IsEnabled="{Binding ActivityMonitoring}">
+                        <TextBlock Text="Считать бездействием, если нет ввода" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox Width="130" ItemsSource="{Binding IdleThresholds}" SelectedItem="{Binding IdleThreshold}" />
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,6"
+                               Text="Отвлекающие программы — в режиме фокуса убираются, в аналитике считаются «посторонними»" />
+                    <ItemsControl ItemsSource="{Binding DistractingPrograms}" Margin="0,0,0,6">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Chip}" Padding="10,3,4,3" Margin="0,0,6,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                                        <Button Style="{StaticResource GhostButton}" Padding="6,2" Margin="4,0,0,0"
+                                                ToolTip="Убрать из списка"
+                                                Command="{Binding DataContext.RemoveProgramCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="9" />
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBox Width="170" Text="{Binding NewProgram, UpdateSourceTrigger=PropertyChanged}"
+                                 Tag="например, telegram" />
+                        <ComboBox Width="190" Margin="8,0,0,0" ItemsSource="{Binding RunningPrograms}"
+                                  SelectedItem="{Binding SelectedRunningProgram}"
+                                  ToolTip="Программы, у которых сейчас открыты окна" />
+                        <Button Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,6"
+                                ToolTip="Обновить список запущенных программ" Command="{Binding RefreshRunningCommand}">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" />
+                        </Button>
+                        <Button Content="Добавить" Margin="8,0,0,0" Command="{Binding AddProgramCommand}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource ErrorText}" Text="{Binding ProgramError}"
+                               Visibility="{Binding ProgramError, Converter={StaticResource NullToVisibility}}" />
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,14,0,6" Text="Режим фокуса" />
+                    <RadioButton Content="Сворачивать окна отвлекающих программ" Margin="0,0,0,6"
+                                 IsChecked="{Binding FocusMinimize}" GroupName="FocusAction" />
+                    <RadioButton Content="Закрывать отвлекающие программы (они могут спросить о сохранении)" Margin="0,0,0,10"
+                                 IsChecked="{Binding FocusMinimize, Converter={StaticResource InverseBool}}" GroupName="FocusAction" />
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox Content="Включать фокус при «Начать работу» на" VerticalAlignment="Center"
+                                  IsChecked="{Binding AutoFocus}" />
+                        <ComboBox Width="150" Margin="8,0,0,0" ItemsSource="{Binding FocusDurations}"
+                                  SelectedItem="{Binding FocusDefault}" IsEnabled="{Binding AutoFocus}" />
+                    </StackPanel>
+
                     <!-- Рабочий график -->
                     <TextBlock Style="{StaticResource SectionHeader}" Margin="0,26,0,10" Text="Рабочий график" />
                     <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,8"

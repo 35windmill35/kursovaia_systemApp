@@ -1,5 +1,6 @@
 using TaskPlanner.Core.Abstractions;
 using TaskPlanner.Core.Entities;
+using TaskPlanner.Core.Monitoring;
 using TaskPlanner.Core.Services;
 
 namespace TaskPlanner.Core.Environments;
@@ -88,23 +89,44 @@ public sealed class ActiveSession
 
     /// <summary>Сессия восстановлена после перезапуска приложения — реестр процессов потерян.</summary>
     public bool IsRecovered { get; internal init; }
+
+    /// <summary>Учёт активных программ (ФТ-11); null — учёт не подключён.</summary>
+    public ActivityTracker? Tracker { get; internal set; }
+
+    /// <summary>Режим фокуса включён (ФТ-10).</summary>
+    public FocusState? Focus { get; internal set; }
 }
 
 /// <summary>Итог завершения работы.</summary>
 /// <param name="Duration">Длительность сессии.</param>
 /// <param name="StillRunning">Наши программы, которые не закрылись сами (кандидаты на принудительное завершение).</param>
-public sealed record EndSessionResult(TimeSpan Duration, IReadOnlyList<SessionProcess> StillRunning);
+/// <param name="Activity">Учёт времени за сессию: работа, отвлечения, бездействие.</param>
+public sealed record EndSessionResult(TimeSpan Duration, IReadOnlyList<SessionProcess> StillRunning,
+    ActivityStats? Activity = null);
 
 /// <summary>
 /// «Начать работу» / «Завершить работу» (ФТ-8): таймер сессии, запуск окружения, закрытие только своих процессов.
+/// Во время работы — учёт активных программ (ФТ-11) и режим фокуса (ФТ-10).
 /// </summary>
 public sealed class WorkSessionService(
     ITaskRepository tasks,
     EnvironmentService environments,
     IWorkSessionRepository sessions,
     IProcessLauncher launcher,
-    IClock clock)
+    IClock clock,
+    IActivityRepository? activities = null,
+    IFocusRepository? focusPeriods = null,
+    IDistractionBlocker? blocker = null)
 {
+    /// <summary>Замеры, фокус и завершение работы не должны перемежаться (иначе интервал может остаться открытым).</summary>
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>Режим фокуса свернул или закрыл программу — показать уведомление.</summary>
+    public event Action<string>? DistractionBlocked;
+
+    /// <summary>Режим фокуса включён или выключен.</summary>
+    public event Action<FocusEndReason?>? FocusChanged;
+
     /// <summary>Сколько ждать, пока программы закроются сами.</summary>
     public static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(5);
 
@@ -123,7 +145,15 @@ public sealed class WorkSessionService(
             await sessions.EndAsync(open.Id, clock.Now.ToUniversalTime(), ct);
             return;
         }
+        // Учёт продолжается с текущего момента; что осталось открытым от прошлого запуска — закрываем сейчас
+        var now = clock.Now.ToUniversalTime();
+        if (activities != null)
+            await activities.CloseOpenAsync(open.Id, now, ct);
+        if (focusPeriods != null)
+            await focusPeriods.CloseOpenAsync(open.Id, now, ct);
         Active = new ActiveSession(open, task, null) { IsRecovered = true };
+        if (activities != null)
+            Active.Tracker = new ActivityTracker(open.Id, now, activities);
         ActiveChanged?.Invoke();
     }
 
@@ -151,6 +181,8 @@ public sealed class WorkSessionService(
 
         string? envName = task.EnvironmentId is { } envId ? (await environments.GetAsync(envId, ct))?.Name : null;
         var active = new ActiveSession(session, task, envName);
+        if (activities != null)
+            active.Tracker = new ActivityTracker(session.Id, session.StartedAt, activities);
 
         foreach (var resource in await environments.GetLaunchListAsync(task, ct))
         {
@@ -184,9 +216,24 @@ public sealed class WorkSessionService(
     public async Task<EndSessionResult> EndAsync(bool closePrograms, CancellationToken ct = default)
     {
         var active = Active ?? throw new ValidationException("Нет активной работы.");
+        ActivityStats? activity;
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var endedAtUtc = clock.Now.ToUniversalTime();
+            if (active.Focus != null)
+                await EndFocusAsync(active, endedAtUtc, FocusEndReason.SessionEnded, ct);
+            active.Tracker?.Finish(endedAtUtc);
+            // Последний интервал активности и сама сессия закрываются в одной транзакции (ФТ-11)
+            await sessions.EndAsync(active.Session.Id, endedAtUtc, ct);
+            activity = active.Tracker?.Stats(endedAtUtc);
+            Active = null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
         var endedAt = clock.Now;
-        await sessions.EndAsync(active.Session.Id, endedAt.ToUniversalTime(), ct);
-        Active = null;
         ActiveChanged?.Invoke();
 
         var stillRunning = new List<SessionProcess>();
@@ -200,7 +247,127 @@ public sealed class WorkSessionService(
                     stillRunning.Add(p);
         }
 
-        return new EndSessionResult(endedAt - active.StartedAt, stillRunning);
+        return new EndSessionResult(endedAt - active.StartedAt, stillRunning, activity);
+    }
+
+    // ---------- Учёт активности (ФТ-11) и режим фокуса (ФТ-10) ----------
+
+    /// <summary>
+    /// Замер раз в несколько секунд: записывает интервалы активности, а в режиме фокуса
+    /// сворачивает или закрывает отвлекающую программу на переднем плане.
+    /// </summary>
+    public async Task SampleAsync(ActivitySample sample, MonitoringSettings settings, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            if (Active is not { } active)
+                return;
+
+            if (active.Focus is { } focus)
+            {
+                if (focus.Period.PlannedEndAt is { } end && sample.At >= end)
+                {
+                    await EndFocusAsync(active, end, FocusEndReason.TimeUp, ct);
+                }
+                else if (blocker != null && sample.Idle < settings.IdleThreshold
+                         && settings.IsDistracting(sample.ProcessName)
+                         && blocker.BlockForeground(sample.ProcessName, settings.FocusAction))
+                {
+                    var name = MonitoringSettings.NormalizeProcess(sample.ProcessName);
+                    focus.BlockedCount++;
+                    focus.BlockedPrograms.Add(name);
+                    DistractionBlocked?.Invoke(name);
+                }
+            }
+
+            if (settings.Enabled && active.Tracker != null)
+                await active.Tracker.SampleAsync(sample, settings, ct);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Включает режим фокуса на <paramref name="duration"/> (null — до конца работы) и сразу сворачивает
+    /// или закрывает уже открытые отвлекающие программы. Возвращает, какие программы затронуты.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> StartFocusAsync(TimeSpan? duration, MonitoringSettings settings,
+        CancellationToken ct = default)
+    {
+        if (focusPeriods == null)
+            throw new InvalidOperationException("Режим фокуса не подключён.");
+        if (duration is { } d && d <= TimeSpan.Zero)
+            throw new ValidationException("Длительность фокуса должна быть больше нуля.");
+
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var active = Active ?? throw new ValidationException("Режим фокуса включается во время работы над задачей.");
+            if (active.Focus != null)
+                throw new ValidationException("Режим фокуса уже включён.");
+
+            var now = clock.Now.ToUniversalTime();
+            var period = new FocusPeriod { SessionId = active.Session.Id, StartAt = now, PlannedEndAt = now + duration };
+            await focusPeriods.AddAsync(period, ct);
+            var state = new FocusState(period);
+            active.Focus = state;
+
+            IReadOnlyList<string> touched = [];
+            if (blocker != null)
+            {
+                var names = settings.DistractingProcesses
+                    .Select(MonitoringSettings.NormalizeProcess)
+                    .Where(n => n.Length > 0 && !MonitoringSettings.Protected.Contains(n))
+                    .Distinct()
+                    .ToList();
+                touched = blocker.BlockRunning(names, settings.FocusAction);
+                state.BlockedCount += touched.Count;
+                foreach (var n in touched)
+                    state.BlockedPrograms.Add(n);
+            }
+            FocusChanged?.Invoke(null);
+            return touched;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Пользователь выключает фокус. До запланированного конца — досрочно (попадает в статистику).</summary>
+    public async Task StopFocusAsync(CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            if (Active is { Focus: not null } active)
+                await EndFocusAsync(active, clock.Now.ToUniversalTime(), FocusEndReason.TurnedOff, ct);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task EndFocusAsync(ActiveSession active, DateTimeOffset at, FocusEndReason reason, CancellationToken ct)
+    {
+        var focus = active.Focus!;
+        var planned = focus.Period.PlannedEndAt;
+        if (reason == FocusEndReason.TurnedOff && planned is { } p && at >= p)
+            reason = FocusEndReason.TimeUp; // время уже вышло — это не досрочно
+        var early = reason == FocusEndReason.TurnedOff;
+        if (at <= focus.Period.StartAt)
+            at = focus.Period.StartAt.AddSeconds(1);
+
+        focus.Period.EndAt = at;
+        focus.Period.EndedEarly = early;
+        focus.Period.BlockedCount = focus.BlockedCount;
+        await focusPeriods!.EndAsync(focus.Period.Id, at, early, focus.BlockedCount, ct);
+        active.Focus = null;
+        FocusChanged?.Invoke(reason);
     }
 
     /// <summary>Принудительно завершает программы, которые не закрылись сами (после подтверждения).</summary>

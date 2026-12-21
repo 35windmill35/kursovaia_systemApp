@@ -66,6 +66,20 @@
                         <TextBlock Style="{StaticResource MutedText}" FontSize="12" Text="{Binding OnTimeDetails}" />
                     </StackPanel>
                 </Border>
+                <Border Style="{StaticResource Card}" MaxWidth="300">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource MutedText}" Text="В посторонних программах" />
+                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding DistractionText}" />
+                        <TextBlock Style="{StaticResource MutedText}" FontSize="12" Text="{Binding DistractionDetails}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" MaxWidth="300">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource MutedText}" Text="Включений фокуса" />
+                        <TextBlock Style="{StaticResource CardValue}" Text="{Binding FocusText}" />
+                        <TextBlock Style="{StaticResource MutedText}" FontSize="12" Text="{Binding FocusDetails}" />
+                    </StackPanel>
+                </Border>
             </WrapPanel>
 
             <!-- Оценка и факт + коэффициенты -->

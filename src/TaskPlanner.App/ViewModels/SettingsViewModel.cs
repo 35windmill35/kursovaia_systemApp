@@ -4,6 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TaskPlanner.App.Services;
 using TaskPlanner.App.Services.Shell;
+using TaskPlanner.App.Services.Monitoring;
+using TaskPlanner.Core.Monitoring;
 using TaskPlanner.Core.Planning;
 
 namespace TaskPlanner.App.ViewModels;
@@ -66,6 +68,105 @@ public partial class SettingsViewModel(PlanService planner, IDialogService dialo
 
     private bool _fillingSystem;
 
+    // ---------- Фокус и учёт времени (ФТ-10, ФТ-11) ----------
+
+    public IReadOnlyList<Option<int>> IdleThresholds { get; } =
+    [
+        new(2, "2 минуты"), new(5, "5 минут"), new(10, "10 минут"), new(15, "15 минут")
+    ];
+
+    public IReadOnlyList<Option<int>> FocusDurations { get; } =
+    [
+        new(25, "25 минут"), new(50, "50 минут"), new(90, "90 минут"), new(0, "до конца работы")
+    ];
+
+    [ObservableProperty] private bool _activityMonitoring;
+    [ObservableProperty] private Option<int>? _idleThreshold;
+    [ObservableProperty] private bool _focusMinimize = true;
+    [ObservableProperty] private bool _autoFocus;
+    [ObservableProperty] private Option<int>? _focusDefault;
+    [ObservableProperty] private string _newProgram = string.Empty;
+    [ObservableProperty] private string? _selectedRunningProgram;
+    [ObservableProperty] private string? _programError;
+
+    /// <summary>Отвлекающие программы (имена процессов).</summary>
+    public ObservableCollection<string> DistractingPrograms { get; } = [];
+
+    /// <summary>Программы с открытыми окнами — подсказка для добавления в список.</summary>
+    public ObservableCollection<string> RunningPrograms { get; } = [];
+
+    partial void OnActivityMonitoringChanged(bool value) => UpdateSystem(p => p with { ActivityMonitoring = value });
+
+    partial void OnIdleThresholdChanged(Option<int>? value)
+    {
+        if (value != null)
+            UpdateSystem(p => p with { IdleThresholdMin = value.Value });
+    }
+
+    partial void OnFocusMinimizeChanged(bool value) =>
+        UpdateSystem(p => p with { FocusAction = value ? FocusAction.Minimize : FocusAction.Close });
+
+    partial void OnAutoFocusChanged(bool value) => UpdateSystem(p => p with { AutoFocus = value });
+
+    partial void OnFocusDefaultChanged(Option<int>? value)
+    {
+        if (value != null)
+            UpdateSystem(p => p with { FocusDefaultMin = value.Value });
+    }
+
+    partial void OnSelectedRunningProgramChanged(string? value)
+    {
+        if (!string.IsNullOrEmpty(value))
+            NewProgram = value;
+    }
+
+    [RelayCommand]
+    private void AddProgram()
+    {
+        var name = MonitoringSettings.NormalizeProcess(NewProgram);
+        if (name.Length == 0)
+        {
+            ProgramError = "Введите имя программы, например telegram, или выберите её из запущенных.";
+            return;
+        }
+        if (MonitoringSettings.Protected.Contains(name))
+        {
+            ProgramError = $"«{name}» — часть Windows или сам планировщик, её нельзя считать отвлекающей.";
+            return;
+        }
+        ProgramError = null;
+        if (!DistractingPrograms.Contains(name, StringComparer.OrdinalIgnoreCase))
+            DistractingPrograms.Add(name);
+        NewProgram = string.Empty;
+        SelectedRunningProgram = null;
+        SaveDistracting();
+    }
+
+    [RelayCommand]
+    private void RemoveProgram(string? name)
+    {
+        if (name != null && DistractingPrograms.Remove(name))
+            SaveDistracting();
+    }
+
+    [RelayCommand]
+    private void RefreshRunning()
+    {
+        RunningPrograms.Clear();
+        try
+        {
+            foreach (var p in WindowsDistractionBlocker.RunningWindowedPrograms()
+                         .Where(p => !DistractingPrograms.Contains(p, StringComparer.OrdinalIgnoreCase)))
+                RunningPrograms.Add(p);
+        }
+        catch (Exception ex)
+        {
+            ProgramError = "Не удалось получить список программ: " + ex.GetBaseException().Message;
+        }
+    }
+
+    private void SaveDistracting() => UpdateSystem(p => p with { DistractingProcesses = DistractingPrograms.ToArray() });
+
     private void FillSystem()
     {
         _fillingSystem = true;
@@ -79,6 +180,18 @@ public partial class SettingsViewModel(PlanService planner, IDialogService dialo
             Notifications = p.DeadlineNotifications;
             ReminderLead = ReminderLeads.FirstOrDefault(o => o.Value == p.ReminderLeadMin)
                            ?? new Option<int>(p.ReminderLeadMin, $"за {p.ReminderLeadMin} мин");
+
+            ActivityMonitoring = p.ActivityMonitoring;
+            IdleThreshold = IdleThresholds.FirstOrDefault(o => o.Value == p.IdleThresholdMin)
+                            ?? new Option<int>(p.IdleThresholdMin, $"{p.IdleThresholdMin} мин");
+            FocusMinimize = p.FocusAction == FocusAction.Minimize;
+            AutoFocus = p.AutoFocus;
+            FocusDefault = FocusDurations.FirstOrDefault(o => o.Value == p.FocusDefaultMin)
+                           ?? new Option<int>(p.FocusDefaultMin, $"{p.FocusDefaultMin} минут");
+            DistractingPrograms.Clear();
+            foreach (var name in p.DistractingProcesses)
+                DistractingPrograms.Add(name);
+            ProgramError = null;
             SystemError = null;
         }
         finally
@@ -204,6 +317,7 @@ public partial class SettingsViewModel(PlanService planner, IDialogService dialo
     public override async Task ActivateAsync()
     {
         FillSystem();
+        RefreshRunning();
         try
         {
             Fill(await planner.GetSettingsAsync());

@@ -61,6 +61,10 @@ public partial class AnalyticsViewModel(
     [ObservableProperty] private string _completedText = "—";
     [ObservableProperty] private string _onTimeText = "—";
     [ObservableProperty] private string _onTimeDetails = string.Empty;
+    [ObservableProperty] private string _distractionText = "—";
+    [ObservableProperty] private string _distractionDetails = string.Empty;
+    [ObservableProperty] private string _focusText = "—";
+    [ObservableProperty] private string _focusDetails = string.Empty;
 
     // Оценка vs факт
     [ObservableProperty] private ISeries[] _estimateSeries = [];
@@ -150,6 +154,33 @@ public partial class AnalyticsViewModel(
             ? "нет завершённых задач со сроком"
             : $"{r.OnTime.OnTime} из {r.OnTime.WithDeadline} со сроком" +
               (r.OnTime.OpenOverdue > 0 ? $"; просрочено открытых: {r.OnTime.OpenOverdue}" : string.Empty);
+
+        // ФТ-11: доля времени в посторонних программах
+        if (r.Activity is { Active.TotalMinutes: >= 1 } a)
+        {
+            DistractionText = a.DistractionShare.ToString("P0", CultureInfo.CurrentCulture);
+            DistractionDetails = a.TopDistractions.Count > 0
+                ? "чаще всего: " + string.Join(", ", a.TopDistractions.Take(3).Select(d =>
+                    $"{Services.Monitoring.MonitoringHost.Display(d.Process)} {GraphViewModel.FormatDuration((int)Math.Round(d.Time.TotalMinutes))}"))
+                : "отвлекающих программ не было";
+        }
+        else
+        {
+            DistractionText = "—";
+            DistractionDetails = "нет учтённого времени по программам";
+        }
+
+        // ФТ-10: режим фокуса и досрочные отключения
+        if (r.Focus is { Periods: > 0 } f)
+        {
+            FocusText = f.Periods.ToString(CultureInfo.CurrentCulture);
+            FocusDetails = $"досрочно выключен: {f.EndedEarly} ({f.EarlyShare:P0}); убрано отвлечений: {f.Blocked}";
+        }
+        else
+        {
+            FocusText = "0";
+            FocusDetails = "режим фокуса не включался";
+        }
     }
 
     private void ShowEstimates(AnalyticsReport r)

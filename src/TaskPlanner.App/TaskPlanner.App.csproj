@@ -8,6 +8,9 @@
     <RootNamespace>TaskPlanner.App</RootNamespace>
     <AssemblyName>TaskPlanner</AssemblyName>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <!-- NU1701: LiveCharts2 тянет OpenTK, GLWpfControl и SkiaSharp.Views.WPF, объявленные только для .NET Framework.
+         В .NET 8 они работают (графики «Аналитики»), предупреждение лишь засоряет вывод сборки. -->
+    <NoWarn>$(NoWarn);NU1701</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />

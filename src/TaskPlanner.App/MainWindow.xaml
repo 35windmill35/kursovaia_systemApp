@@ -68,6 +68,36 @@
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Завершить работу" Margin="0" FontWeight="SemiBold"
                         Command="{Binding Session.EndCommand}" />
+
+                <!-- Режим фокуса (ФТ-10): выключен — кнопка с выбором длительности, включён — состояние и «Выключить» -->
+                <Button x:Name="FocusButton" DockPanel.Dock="Right" Margin="0,0,10,0" Click="OnFocusButtonClick"
+                        Background="Transparent" Foreground="White" BorderBrush="#80FFFFFF"
+                        ToolTip="Сворачивать отвлекающие программы во время работы"
+                        Visibility="{Binding Session.IsFocusOn, Converter={StaticResource InverseBoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7C1;" FontSize="12" Margin="0,0,8,0" />
+                        <TextBlock Text="Фокус" />
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="8,0,0,0" />
+                    </StackPanel>
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="25 минут" Command="{Binding Session.StartFocusCommand}" CommandParameter="25" />
+                            <MenuItem Header="50 минут" Command="{Binding Session.StartFocusCommand}" CommandParameter="50" />
+                            <MenuItem Header="90 минут" Command="{Binding Session.StartFocusCommand}" CommandParameter="90" />
+                            <Separator />
+                            <MenuItem Header="До конца работы" Command="{Binding Session.StartFocusCommand}" CommandParameter="0" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+                <Border DockPanel.Dock="Right" Margin="0,0,10,0" Padding="12,4,4,4" CornerRadius="6" Background="#33FFFFFF"
+                        Visibility="{Binding Session.IsFocusOn, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7C1;" FontSize="12" Foreground="White" Margin="0,0,8,0" />
+                        <TextBlock Text="{Binding Session.FocusText}" Foreground="White" VerticalAlignment="Center" />
+                        <Button Content="Выключить" Margin="10,0,0,0" Padding="10,3" MinHeight="0"
+                                Command="{Binding Session.StopFocusCommand}" />
+                    </StackPanel>
+                </Border>
                 <TextBlock DockPanel.Dock="Left" Foreground="White" FontSize="22" FontFamily="Consolas"
                            VerticalAlignment="Center" Margin="0,0,16,0" Text="{Binding Session.ElapsedText}" />
                 <StackPanel VerticalAlignment="Center">
@@ -75,7 +105,10 @@
                         <Run Text="Работа над задачей:" />
                         <Run Text="{Binding Session.TaskTitle, Mode=OneWay}" />
                     </TextBlock>
-                    <TextBlock Foreground="White" Opacity="0.85" FontSize="12" Text="{Binding Session.Details}" />
+                    <TextBlock Foreground="White" Opacity="0.85" FontSize="12" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding Session.Details, Mode=OneWay}" />
+                        <Run Text="{Binding Session.ActivityText, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
                 </StackPanel>
             </DockPanel>
         </Border>

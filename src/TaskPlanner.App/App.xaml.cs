@@ -7,6 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using TaskPlanner.App.Services;
 using TaskPlanner.App.Services.Shell;
+using TaskPlanner.App.Services.Monitoring;
+using TaskPlanner.Core.Monitoring;
 using TaskPlanner.App.ViewModels;
 using System.IO;
 using LiveChartsCore;
@@ -79,6 +81,7 @@ public partial class App : Application
                     TimeZoneInfo.Local));
                 services.AddSingleton<EnvironmentService>();
                 services.AddSingleton<IProcessLauncher, WindowsProcessLauncher>();
+                services.AddSingleton<IDistractionBlocker, WindowsDistractionBlocker>();
                 services.AddSingleton<WorkSessionService>();
                 services.AddSingleton<CalendarImportService>();
                 services.AddSingleton<CalendarSyncService>();
@@ -91,7 +94,8 @@ public partial class App : Application
                     sp.GetRequiredService<IDependencyRepository>(),
                     sp.GetRequiredService<IFactorCalculator>(),
                     sp.GetRequiredService<IClock>(),
-                    TimeZoneInfo.Local));
+                    TimeZoneInfo.Local,
+                    sp.GetRequiredService<IFocusRepository>()));
                 services.AddSingleton<IDialogService, DialogService>();
                 services.AddSingleton(new AppPreferencesStore(AppPreferencesStore.DefaultPath));
                 services.AddTransient<QuickAddViewModel>();
@@ -100,6 +104,7 @@ public partial class App : Application
                     sp.GetRequiredService<TaskService>(),
                     sp.GetRequiredService<IClock>(),
                     () => sp.GetRequiredService<QuickAddViewModel>()));
+                services.AddSingleton<MonitoringHost>();
 
                 services.AddSingleton<MainViewModel>();
                 services.AddSingleton<TodayViewModel>();
@@ -142,6 +147,8 @@ public partial class App : Application
         _system.OpenTaskRequested += main.OpenTask;
         _system.TasksChanged += main.RefreshCurrentPage;
         _system.Start(window, startHidden: e.Args.Contains(Autostart.MinimizedArgument));
+        // Учёт активных программ и режим фокуса во время работы (ФТ-10, ФТ-11)
+        _host.Services.GetRequiredService<MonitoringHost>().Start();
 
         await main.InitializeAsync();
         _host.Services.GetRequiredService<CalendarAutoSync>().Start();

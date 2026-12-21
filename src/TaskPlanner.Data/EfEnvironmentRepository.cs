@@ -97,12 +97,42 @@ public sealed class EfWorkSessionRepository(IDbContextFactory<AppDbContext> fact
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// Останавливает таймер (ФТ-11): в одной транзакции закрывает открытые интервалы активности
+    /// и периоды фокуса этой сессии и саму сессию. Сбой на любом шаге — не меняется ничего,
+    /// и в БД не остаётся завершённой сессии с «висящим» интервалом.
+    /// </summary>
     public async Task EndAsync(Guid sessionId, DateTimeOffset endedAt, CancellationToken ct = default)
     {
-        var utc = endedAt.ToUniversalTime();
         await using var db = await factory.CreateDbContextAsync(ct);
-        await db.WorkSessions.Where(s => s.Id == sessionId)
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var startedAt = await db.WorkSessions.Where(s => s.Id == sessionId).Select(s => (DateTimeOffset?)s.StartedAt)
+            .FirstOrDefaultAsync(ct) ?? throw new InvalidOperationException("Сессия работы не найдена.");
+        var utc = endedAt.ToUniversalTime();
+        if (utc <= startedAt)
+            utc = startedAt.AddSeconds(1); // часы перевели назад — конец всё равно позже начала
+
+        // Интервал, начавшийся не раньше конца, оказался бы пустым (end_at > start_at) — удаляем
+        await db.ActivityIntervals
+            .Where(i => i.SessionId == sessionId && i.EndAt == null && i.StartAt >= utc)
+            .ExecuteDeleteAsync(ct);
+        await db.ActivityIntervals
+            .Where(i => i.SessionId == sessionId && i.EndAt == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(i => i.EndAt, utc), ct);
+
+        await db.FocusPeriods
+            .Where(f => f.SessionId == sessionId && f.EndAt == null && f.StartAt >= utc)
+            .ExecuteDeleteAsync(ct);
+        await db.FocusPeriods
+            .Where(f => f.SessionId == sessionId && f.EndAt == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(f => f.EndAt, utc), ct);
+
+        await db.WorkSessions
+            .Where(s => s.Id == sessionId && s.EndedAt == null)
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.EndedAt, utc), ct);
+
+        await tx.CommitAsync(ct);
     }
 
     public async Task<IReadOnlyList<WorkSession>> ListAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)

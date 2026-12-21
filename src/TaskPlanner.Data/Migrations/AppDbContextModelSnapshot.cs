@@ -163,6 +163,56 @@ namespace TaskPlanner.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TaskPlanner.Core.Entities.FocusPeriod", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("BlockedCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("blocked_count");
+
+                    b.Property<DateTimeOffset?>("EndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("end_at");
+
+                    b.Property<bool>("EndedEarly")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ended_early");
+
+                    b.Property<DateTimeOffset?>("PlannedEndAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("planned_end_at");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTimeOffset>("StartAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("start_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_focus_period");
+
+                    b.HasIndex("SessionId")
+                        .HasDatabaseName("ix_focus_period_session_id");
+
+                    b.HasIndex("StartAt")
+                        .HasDatabaseName("ix_focus_period_start_at");
+
+                    b.ToTable("focus_period", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_focus_period_blocked", "blocked_count >= 0");
+
+                            t.HasCheckConstraint("ck_focus_period_planned", "planned_end_at IS NULL OR planned_end_at > start_at");
+
+                            t.HasCheckConstraint("ck_focus_period_range", "end_at IS NULL OR end_at > start_at");
+                        });
+                });
+
             modelBuilder.Entity("TaskPlanner.Core.Entities.PlanSlot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -424,6 +474,16 @@ namespace TaskPlanner.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_dependency_task_successor_id");
+                });
+
+            modelBuilder.Entity("TaskPlanner.Core.Entities.FocusPeriod", b =>
+                {
+                    b.HasOne("TaskPlanner.Core.Entities.WorkSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_focus_period_work_session_session_id");
                 });
 
             modelBuilder.Entity("TaskPlanner.Core.Entities.PlanSlot", b =>

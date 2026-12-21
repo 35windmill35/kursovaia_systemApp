@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using TaskPlanner.Core.Monitoring;
 
 namespace TaskPlanner.App.Services.Shell;
 
@@ -19,6 +20,33 @@ public sealed record AppPreferences
 
     /// <summary>Подсказка «программа продолжает работать в трее» уже показывалась.</summary>
     public bool TrayHintShown { get; init; }
+
+    // ---------- Учёт времени и режим фокуса (ФТ-10, ФТ-11) ----------
+
+    /// <summary>Во время работы над задачей учитывать, какая программа активна.</summary>
+    public bool ActivityMonitoring { get; init; } = true;
+
+    /// <summary>Сколько минут без ввода считать бездействием.</summary>
+    public int IdleThresholdMin { get; init; } = 5;
+
+    /// <summary>Отвлекающие программы — имена процессов без «.exe».</summary>
+    public string[] DistractingProcesses { get; init; } = ["telegram", "discord", "steam"];
+
+    public FocusAction FocusAction { get; init; } = FocusAction.Minimize;
+
+    /// <summary>Включать фокус автоматически при «Начать работу».</summary>
+    public bool AutoFocus { get; init; }
+
+    /// <summary>Длительность фокуса по умолчанию, минут; 0 — до конца работы.</summary>
+    public int FocusDefaultMin { get; init; } = 50;
+
+    public MonitoringSettings ToMonitoringSettings() => new()
+    {
+        Enabled = ActivityMonitoring,
+        IdleThreshold = TimeSpan.FromMinutes(Math.Clamp(IdleThresholdMin, 1, 60)),
+        DistractingProcesses = DistractingProcesses,
+        FocusAction = FocusAction
+    };
 }
 
 /// <summary>Файл %LocalAppData%\TaskPlanner\app.json рядом с settings.json планировщика.</summary>

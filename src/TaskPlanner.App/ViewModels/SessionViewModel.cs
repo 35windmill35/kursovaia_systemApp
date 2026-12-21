@@ -2,13 +2,17 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TaskPlanner.App.Services;
+using TaskPlanner.App.Services.Monitoring;
+using TaskPlanner.Core.Abstractions;
 using TaskPlanner.Core.Environments;
+using TaskPlanner.Core.Monitoring;
 using TaskPlanner.Core.Services;
 
 namespace TaskPlanner.App.ViewModels;
 
 /// <summary>
-/// Панель активной сессии (ФТ-8): таймер, задача, окружение, «Завершить работу».
+/// Панель активной сессии (ФТ-8): таймер, задача, окружение, «Завершить работу»,
+/// состояние режима фокуса (ФТ-10) и учёт времени по активным программам (ФТ-11).
 /// Видна в любом разделе, пока идёт работа над задачей.
 /// </summary>
 public partial class SessionViewModel : ObservableObject
@@ -16,18 +20,108 @@ public partial class SessionViewModel : ObservableObject
     private readonly WorkSessionService _sessions;
     private readonly TaskService _tasks;
     private readonly IDialogService _dialogs;
+    private readonly MonitoringHost _monitoring;
+    private readonly IClock _clock;
     private readonly DispatcherTimer _timer;
 
-    public SessionViewModel(WorkSessionService sessions, TaskService tasks, IDialogService dialogs)
+    public SessionViewModel(WorkSessionService sessions, TaskService tasks, IDialogService dialogs,
+        MonitoringHost monitoring, IClock clock)
     {
         _sessions = sessions;
         _tasks = tasks;
         _dialogs = dialogs;
+        _monitoring = monitoring;
+        _clock = clock;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _timer.Tick += (_, _) => ElapsedText = Format(_sessions.Elapsed);
+        _timer.Tick += (_, _) => Tick();
         _sessions.ActiveChanged += Refresh;
+        _sessions.FocusChanged += _ => Tick();
         Refresh();
     }
+
+    // ---------- Режим фокуса и учёт времени ----------
+
+    [ObservableProperty] private bool _isFocusOn;
+    [ObservableProperty] private string _focusText = string.Empty;
+    [ObservableProperty] private string _activityText = string.Empty;
+
+    private void Tick()
+    {
+        ElapsedText = Format(_sessions.Elapsed);
+        var active = _sessions.Active;
+        var now = _clock.Now;
+
+        if (active?.Focus is { } focus)
+        {
+            IsFocusOn = true;
+            var left = focus.Remaining(now) is { } r
+                ? $"осталось {(r.TotalHours >= 1 ? Format(r) : Format(r)[3..])}"
+                : "до конца работы";
+            FocusText = $"Фокус · {left}" + (focus.BlockedCount > 0 ? $" · убрано отвлечений: {focus.BlockedCount}" : string.Empty);
+        }
+        else
+        {
+            IsFocusOn = false;
+            FocusText = string.Empty;
+        }
+
+        if (active?.Tracker is { } tracker && tracker.Intervals.Count > 0)
+        {
+            var stats = tracker.Stats(now.ToUniversalTime());
+            ActivityText = $"· активно {Short(stats.Active)}" +
+                           (stats.Distraction > TimeSpan.Zero ? $" · отвлечения {stats.DistractionShare:P0}" : string.Empty) +
+                           (stats.Idle > TimeSpan.Zero ? $" · без активности {Short(stats.Idle)}" : string.Empty);
+        }
+        else
+        {
+            ActivityText = string.Empty;
+        }
+    }
+
+    /// <summary>Включить фокус: параметр — минуты, «0» — до конца работы.</summary>
+    [RelayCommand]
+    private async Task StartFocusAsync(string? minutes)
+    {
+        var m = int.TryParse(minutes, out var v) ? v : 0;
+        try
+        {
+            await _monitoring.StartFocusAsync(m > 0 ? TimeSpan.FromMinutes(m) : null);
+        }
+        catch (ValidationException ex)
+        {
+            _dialogs.ShowInfo(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowError("Не удалось включить режим фокуса: " + ex.GetBaseException().Message);
+        }
+        Tick();
+    }
+
+    /// <summary>Выключить фокус раньше времени — попадёт в статистику как досрочное отключение.</summary>
+    [RelayCommand]
+    private async Task StopFocusAsync()
+    {
+        if (_sessions.Active?.Focus is not { } focus)
+            return;
+        var left = focus.Remaining(_clock.Now);
+        if (left is { } l && l > TimeSpan.Zero &&
+            !_dialogs.Confirm($"До конца фокуса осталось {Short(l)}. Выключить режим досрочно?\n\n" +
+                              "Досрочное отключение учитывается в статистике раздела «Аналитика».", "Режим фокуса"))
+            return;
+        try
+        {
+            await _sessions.StopFocusAsync();
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowError("Не удалось выключить режим фокуса: " + ex.GetBaseException().Message);
+        }
+        Tick();
+    }
+
+    private static string Short(TimeSpan t) =>
+        t.TotalMinutes < 1 ? "<1 мин" : t.TotalHours >= 1 ? $"{(int)t.TotalHours} ч {t.Minutes} мин" : $"{(int)t.TotalMinutes} мин";
 
     /// <summary>Работа начата или завершена — разделам стоит обновиться.</summary>
     public event Action? SessionChanged;
@@ -101,7 +195,14 @@ public partial class SessionViewModel : ObservableObject
                     "Программы не закрылись"))
                 _sessions.ForceClose(result.StillRunning);
 
-            if (_dialogs.Confirm($"Работа заняла {Format(result.Duration)}.\n\nОтметить задачу «{active.Task.Title}» выполненной?",
+            var summary = result.Activity is { } a && a.Active + a.Idle > TimeSpan.Zero
+                ? $"\nАктивная работа: {Short(a.Active)}" +
+                  (a.Idle > TimeSpan.Zero ? $", без активности: {Short(a.Idle)} (не учитывается)" : string.Empty) +
+                  (a.Distraction > TimeSpan.Zero
+                      ? $"\nВ посторонних программах: {a.DistractionShare:P0} ({string.Join(", ", a.TopDistractions.Take(3).Select(d => $"{MonitoringHost.Display(d.Process)} — {Short(d.Time)}"))})"
+                      : string.Empty)
+                : string.Empty;
+            if (_dialogs.Confirm($"Работа заняла {Format(result.Duration)}.{summary}\n\nОтметить задачу «{active.Task.Title}» выполненной?",
                     "Работа завершена"))
                 await _tasks.CompleteAsync(active.Task.Id);
         }
@@ -127,13 +228,14 @@ public partial class SessionViewModel : ObservableObject
             if (a.IsRecovered)
                 parts.Add("восстановлена после перезапуска");
             Details = string.Join(" · ", parts);
-            ElapsedText = Format(_sessions.Elapsed);
+            Tick();
             _timer.Start();
         }
         else
         {
             IsActive = false;
             _timer.Stop();
+            Tick();
         }
     }
 

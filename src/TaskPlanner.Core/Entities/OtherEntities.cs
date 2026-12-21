@@ -70,6 +70,26 @@ public class ActivityInterval
     public DateTimeOffset? EndAt { get; set; }
 }
 
+/// <summary>
+/// Период режима фокуса внутри сессии (таблица <c>focus_period</c>, ФТ-10).
+/// EndedEarly — пользователь выключил фокус раньше запланированного конца (или раньше конца работы).
+/// </summary>
+public class FocusPeriod
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid SessionId { get; set; }
+    public DateTimeOffset StartAt { get; set; }
+
+    /// <summary>Запланированный конец; null — «до конца работы».</summary>
+    public DateTimeOffset? PlannedEndAt { get; set; }
+
+    public DateTimeOffset? EndAt { get; set; }
+    public bool EndedEarly { get; set; }
+
+    /// <summary>Сколько раз режим свернул или закрыл отвлекающую программу.</summary>
+    public int BlockedCount { get; set; }
+}
+
 /// <summary>Событие, импортированное из календаря (таблица <c>calendar_event</c>).</summary>
 public class CalendarEvent
 {

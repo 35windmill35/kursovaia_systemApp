@@ -49,6 +49,9 @@ public sealed class SystemIntegration : IDisposable
 
     public AppPreferences Preferences { get; private set; }
 
+    /// <summary>Настройки учёта времени и фокуса в виде, понятном ядру.</summary>
+    public TaskPlanner.Core.Monitoring.MonitoringSettings Monitoring => Preferences.ToMonitoringSettings();
+
     /// <summary>Глобальное сочетание сейчас действует (не занято другой программой).</summary>
     public bool IsHotkeyActive => _shell.IsHotkeyRegistered;
 
