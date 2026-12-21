@@ -23,8 +23,53 @@
 
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+                    <!-- Система (ФТ-3): применяется сразу, без кнопки «Сохранить» -->
+                    <TextBlock Style="{StaticResource SectionHeader}" Text="Система" />
+                    <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,10"
+                               Text="Эти настройки применяются сразу." />
+
+                    <CheckBox Content="Запускать вместе с Windows (в фоне, значок в трее)" Margin="0,0,0,8"
+                              IsChecked="{Binding Autostart}" />
+                    <CheckBox Content="Крестик окна сворачивает программу в трей, а не закрывает её" Margin="0,0,0,14"
+                              IsChecked="{Binding CloseToTray}" />
+
+                    <CheckBox Content="Быстрое добавление задачи по сочетанию клавиш из любой программы" Margin="0,0,0,6"
+                              IsChecked="{Binding HotkeyEnabled}" />
+                    <StackPanel Orientation="Horizontal" Margin="24,0,0,0"
+                                IsEnabled="{Binding HotkeyEnabled}">
+                        <TextBox x:Name="HotkeyBox" Width="170" IsReadOnly="True" IsReadOnlyCaretVisible="False"
+                                 Text="{Binding HotkeyText, Mode=OneWay}" Tag="Нажмите сочетание"
+                                 Cursor="Hand" HorizontalContentAlignment="Center"
+                                 ToolTip="Щёлкните и нажмите новое сочетание, например Ctrl+Alt+N"
+                                 PreviewKeyDown="OnHotkeyPreviewKeyDown"
+                                 GotKeyboardFocus="OnHotkeyGotFocus" LostKeyboardFocus="OnHotkeyLostFocus" />
+                        <Button Content="Открыть окно" Margin="8,0,0,0" Command="{Binding OpenQuickAddCommand}"
+                                ToolTip="Попробовать окно быстрого добавления" />
+                    </StackPanel>
+                    <TextBlock Margin="24,6,0,14" FontSize="12" TextWrapping="Wrap" Text="{Binding HotkeyStatus}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HotkeyFailed}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <CheckBox Content="Уведомлять о сроках задач" Margin="0,0,0,6" IsChecked="{Binding Notifications}" />
+                    <StackPanel Orientation="Horizontal" Margin="24,0,0,0" IsEnabled="{Binding Notifications}">
+                        <TextBlock Text="Напоминать" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox Width="190" ItemsSource="{Binding ReminderLeads}" SelectedItem="{Binding ReminderLead}" />
+                        <Button Content="Пример уведомления" Margin="8,0,0,0" Command="{Binding TestNotificationCommand}" />
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource ErrorText}" Text="{Binding SystemError}"
+                               Visibility="{Binding SystemError, Converter={StaticResource NullToVisibility}}" />
+
                     <!-- Рабочий график -->
-                    <TextBlock Style="{StaticResource SectionHeader}" Text="Рабочий график" />
+                    <TextBlock Style="{StaticResource SectionHeader}" Margin="0,26,0,10" Text="Рабочий график" />
                     <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,8"
                                Text="Планировщик ставит задачи только в рабочее время, за вычетом перерыва, событий календаря и закреплённых интервалов. Время — ЧЧ:ММ." />
 

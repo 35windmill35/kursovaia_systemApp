@@ -10,15 +10,12 @@ public partial class MainViewModel : ObservableObject
         EnvironmentsViewModel environments, SessionViewModel session, CalendarViewModel calendar, AnalyticsViewModel analytics)
     {
         Session = session;
+        _tasks = tasks;
         // Начали или завершили работу — обновить открытый раздел (статус задачи, план).
         session.SessionChanged += () => _ = CurrentPage?.ActivateAsync();
 
         // Нажатие на задачу в графе открывает её в разделе «Задачи».
-        graph.OpenTaskRequested += id =>
-        {
-            tasks.RequestSelection(id);
-            CurrentPage = tasks;
-        };
+        graph.OpenTaskRequested += OpenTask;
 
         Navigation =
         [
@@ -32,7 +29,22 @@ public partial class MainViewModel : ObservableObject
         ];
     }
 
+    private readonly TasksViewModel _tasks;
+
     public ObservableCollection<PageViewModel> Navigation { get; }
+
+    /// <summary>Открыть карточку задачи в разделе «Задачи» (из графа, из уведомления о сроке).</summary>
+    public void OpenTask(Guid taskId)
+    {
+        _tasks.RequestSelection(taskId);
+        if (CurrentPage == _tasks)
+            _ = _tasks.ActivateAsync();
+        else
+            CurrentPage = _tasks;
+    }
+
+    /// <summary>Задачи изменились вне окна (быстрое добавление) — перечитать открытый раздел.</summary>
+    public void RefreshCurrentPage() => _ = CurrentPage?.ActivateAsync();
 
     /// <summary>Панель активной сессии работы.</summary>
     public SessionViewModel Session { get; }

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using TaskPlanner.App.Services;
+using TaskPlanner.App.Services.Shell;
 using TaskPlanner.App.ViewModels;
 using System.IO;
 using LiveChartsCore;
@@ -29,6 +30,7 @@ public partial class App : Application
 
     private Mutex? _singleInstanceMutex;
     private IHost? _host;
+    private SystemIntegration? _system;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -37,8 +39,8 @@ public partial class App : Application
         _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var isFirstInstance);
         if (!isFirstInstance)
         {
-            // TODO (PLAN 1.14): вместо сообщения — передать первому экземпляру команду показать окно.
-            MessageBox.Show("Планировщик уже запущен.", "Планировщик", MessageBoxButton.OK, MessageBoxImage.Information);
+            // Программа уже работает (возможно, свёрнута в трей) — просим её показать окно и выходим.
+            ShellHost.SignalRunningInstance();
             Shutdown();
             return;
         }
@@ -91,6 +93,13 @@ public partial class App : Application
                     sp.GetRequiredService<IClock>(),
                     TimeZoneInfo.Local));
                 services.AddSingleton<IDialogService, DialogService>();
+                services.AddSingleton(new AppPreferencesStore(AppPreferencesStore.DefaultPath));
+                services.AddTransient<QuickAddViewModel>();
+                services.AddSingleton(sp => new SystemIntegration(
+                    sp.GetRequiredService<AppPreferencesStore>(),
+                    sp.GetRequiredService<TaskService>(),
+                    sp.GetRequiredService<IClock>(),
+                    () => sp.GetRequiredService<QuickAddViewModel>()));
 
                 services.AddSingleton<MainViewModel>();
                 services.AddSingleton<TodayViewModel>();
@@ -126,13 +135,21 @@ public partial class App : Application
 
         var window = _host.Services.GetRequiredService<MainWindow>();
         MainWindow = window;
-        window.Show();
-        await _host.Services.GetRequiredService<MainViewModel>().InitializeAsync();
+        var main = _host.Services.GetRequiredService<MainViewModel>();
+
+        // Трей, глобальное сочетание, уведомления о сроках (ФТ-3). При автозапуске окно не показывается.
+        _system = _host.Services.GetRequiredService<SystemIntegration>();
+        _system.OpenTaskRequested += main.OpenTask;
+        _system.TasksChanged += main.RefreshCurrentPage;
+        _system.Start(window, startHidden: e.Args.Contains(Autostart.MinimizedArgument));
+
+        await main.InitializeAsync();
         _host.Services.GetRequiredService<CalendarAutoSync>().Start();
     }
 
     protected override async void OnExit(ExitEventArgs e)
     {
+        _system?.Dispose(); // сразу убрать значок из трея и освободить сочетание клавиш
         if (_host != null)
         {
             await _host.StopAsync(TimeSpan.FromSeconds(2));

@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TaskPlanner.App.Services;
+using TaskPlanner.App.Services.Shell;
 using TaskPlanner.Core.Planning;
 
 namespace TaskPlanner.App.ViewModels;
@@ -33,12 +34,157 @@ public partial class WorkDayRow : ObservableObject
 }
 
 /// <summary>
-/// Раздел «Настройки» (ФТ-4): рабочий график по дням недели и параметры планировщика.
-/// Остальные настройки (тема, автозапуск, резервное копирование) — пункты 1.11, 1.15, 1.21 плана.
+/// Раздел «Настройки»: рабочий график и параметры планировщика (ФТ-4, кнопка «Сохранить»)
+/// и поведение в Windows (ФТ-3: автозапуск, трей, сочетание клавиш, уведомления — применяются сразу).
+/// Тема и резервное копирование — пункты 1.21 и 1.11 плана.
 /// </summary>
-public partial class SettingsViewModel(PlanService planner, IDialogService dialogs) : PageViewModel
+public partial class SettingsViewModel(PlanService planner, IDialogService dialogs, SystemIntegration system) : PageViewModel
 {
     public override string Title => "Настройки";
+
+    // ---------- Система (ФТ-3) ----------
+
+    public IReadOnlyList<Option<int>> ReminderLeads { get; } =
+    [
+        new(0, "когда срок наступил"),
+        new(5, "за 5 минут"),
+        new(10, "за 10 минут"),
+        new(15, "за 15 минут"),
+        new(30, "за 30 минут"),
+        new(60, "за 1 час")
+    ];
+
+    [ObservableProperty] private bool _autostart;
+    [ObservableProperty] private bool _closeToTray;
+    [ObservableProperty] private bool _hotkeyEnabled;
+    [ObservableProperty] private string _hotkeyText = Hotkey.Default;
+    [ObservableProperty] private string? _hotkeyStatus;
+    [ObservableProperty] private bool _hotkeyFailed;
+    [ObservableProperty] private bool _notifications;
+    [ObservableProperty] private Option<int>? _reminderLead;
+    [ObservableProperty] private string? _systemError;
+
+    private bool _fillingSystem;
+
+    private void FillSystem()
+    {
+        _fillingSystem = true;
+        try
+        {
+            var p = system.Preferences;
+            Autostart = SystemIntegration.IsAutostartEnabled;
+            CloseToTray = p.CloseToTray;
+            HotkeyEnabled = p.QuickAddHotkeyEnabled;
+            HotkeyText = p.QuickAddHotkey;
+            Notifications = p.DeadlineNotifications;
+            ReminderLead = ReminderLeads.FirstOrDefault(o => o.Value == p.ReminderLeadMin)
+                           ?? new Option<int>(p.ReminderLeadMin, $"за {p.ReminderLeadMin} мин");
+            SystemError = null;
+        }
+        finally
+        {
+            _fillingSystem = false;
+        }
+        RefreshHotkeyStatus();
+    }
+
+    partial void OnAutostartChanged(bool value)
+    {
+        if (_fillingSystem)
+            return;
+        try
+        {
+            SystemIntegration.SetAutostart(value);
+            SystemError = null;
+        }
+        catch (Exception ex)
+        {
+            SystemError = "Не удалось изменить автозапуск: " + ex.GetBaseException().Message;
+            _fillingSystem = true;
+            Autostart = !value;
+            _fillingSystem = false;
+        }
+    }
+
+    partial void OnCloseToTrayChanged(bool value) => UpdateSystem(p => p with { CloseToTray = value });
+
+    partial void OnHotkeyEnabledChanged(bool value)
+    {
+        UpdateSystem(p => p with { QuickAddHotkeyEnabled = value });
+        RefreshHotkeyStatus();
+    }
+
+    partial void OnHotkeyTextChanged(string value)
+    {
+        if (_fillingSystem)
+            return;
+        if (!Hotkey.TryParse(value, out var hotkey))
+        {
+            HotkeyFailed = true;
+            HotkeyStatus = "Нужно сочетание с Ctrl, Alt или Win, например Ctrl+Alt+N.";
+            return;
+        }
+        UpdateSystem(p => p with { QuickAddHotkey = hotkey.ToString() });
+        RefreshHotkeyStatus();
+    }
+
+    partial void OnNotificationsChanged(bool value) => UpdateSystem(p => p with { DeadlineNotifications = value });
+
+    partial void OnReminderLeadChanged(Option<int>? value)
+    {
+        if (value != null)
+            UpdateSystem(p => p with { ReminderLeadMin = value.Value });
+    }
+
+    private void UpdateSystem(Func<AppPreferences, AppPreferences> change)
+    {
+        if (_fillingSystem)
+            return;
+        try
+        {
+            system.UpdatePreferences(change(system.Preferences));
+            SystemError = null;
+        }
+        catch (Exception ex)
+        {
+            SystemError = "Не удалось сохранить настройку: " + ex.GetBaseException().Message;
+        }
+    }
+
+    private void RefreshHotkeyStatus()
+    {
+        if (!HotkeyEnabled)
+        {
+            HotkeyFailed = false;
+            HotkeyStatus = "Сочетание выключено. Быстрое добавление доступно из меню значка в трее.";
+        }
+        else if (system.IsHotkeyActive)
+        {
+            HotkeyFailed = false;
+            HotkeyStatus = $"Работает в любой программе: нажмите {HotkeyText}.";
+        }
+        else
+        {
+            HotkeyFailed = true;
+            HotkeyStatus = $"Сочетание {HotkeyText} уже занято другой программой — выберите другое.";
+        }
+    }
+
+    /// <summary>Поле сочетания получило фокус — старое сочетание временно отключается, чтобы его можно было нажать.</summary>
+    public void BeginHotkeyCapture() => system.SuspendHotkey();
+
+    public void EndHotkeyCapture()
+    {
+        system.ResumeHotkey();
+        RefreshHotkeyStatus();
+    }
+
+    [RelayCommand]
+    private void TestNotification() =>
+        system.ShowNotification("Так выглядит напоминание", "Срок через 15 мин: пример задачи", null);
+
+    [RelayCommand]
+    private void OpenQuickAdd() => system.ShowQuickAdd();
 
     public ObservableCollection<WorkDayRow> Days { get; } = [];
 
@@ -57,6 +203,7 @@ public partial class SettingsViewModel(PlanService planner, IDialogService dialo
 
     public override async Task ActivateAsync()
     {
+        FillSystem();
         try
         {
             Fill(await planner.GetSettingsAsync());
