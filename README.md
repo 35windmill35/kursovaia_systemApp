@@ -5,7 +5,7 @@
 
 Ход работ и распределение пунктов — в [PLAN.md](PLAN.md). **Прежде чем браться за задачу, проверьте её статус там.**
 
-Документация: [руководство пользователя](docs/USER_GUIDE.md) · [руководство тестировщика](docs/TESTING.md).
+Документация: [руководство пользователя](docs/USER_GUIDE.md) · [руководство тестировщика](docs/TESTING.md) · [скриншоты для записки](docs/SCREENSHOTS.md).
 
 ## Структура
 
@@ -17,6 +17,7 @@ TaskPlanner.sln
 │  └─ TaskPlanner.App    — WPF (MVVM, CommunityToolkit.Mvvm), запуск, DI, окна и разделы
 ├─ analytics/            — модуль аналитики на Python (pandas, NumPy), контракт — analytics/README.md
 ├─ scripts/setup.ps1     — подготовка компьютера: проверка компонентов, строка подключения, сборка
+├─ scripts/demo/        — демо-данные для показа и скриншотов: demo-fill.ps1 (с копией базы) и demo-reset.ps1 (откат)
 ├─ docs/                 — руководство пользователя и руководство тестировщика
 └─ tests/
    ├─ TaskPlanner.Core.Tests — xUnit-тесты ядра (в т. ч. сценарии из отчёта — ScenarioTests)
