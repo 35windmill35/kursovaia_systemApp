@@ -40,14 +40,16 @@ public partial class AnalyticsViewModel(
     public const double GanttRowHeight = 28;
     private const double GanttHourWidth = 7;
 
-    private static readonly SKColor Accent = SKColor.Parse("#2F6F8F");
-    private static readonly SKColor AccentSoft = SKColor.Parse("#9CC3D3");
-    private static readonly SKColor Danger = SKColor.Parse("#B42318");
-    private static readonly SKColor Muted = SKColor.Parse("#6B7785");
+    // Монохромная палитра графиков: чёрный, оттенки серого
+    private static readonly SKColor Accent = SKColor.Parse("#111111");
+    private static readonly SKColor AccentSoft = SKColor.Parse("#C9C9C9");
+    private static readonly SKColor Danger = SKColor.Parse("#8A8A8A");
+    private static readonly SKColor Muted = SKColor.Parse("#7C7C7C");
     private static readonly SKColor[] Palette = new[]
-        { "#2F6F8F", "#E0A040", "#5B8C5A", "#B05A7A", "#7A6FB0", "#C0703A", "#4A9DB0", "#8C8C3A" }.Select(SKColor.Parse).ToArray();
+        { "#111111", "#5C5C5C", "#9A9A9A", "#C9C9C9", "#2E2E2E", "#7A7A7A", "#B3B3B3", "#E0E0E0" }.Select(SKColor.Parse).ToArray();
 
     public override string Title => "Аналитика";
+    public override string Icon => "\uE9D2";
 
     public IReadOnlyList<Option<int>> Periods { get; } =
         [new(7, "7 дней"), new(30, "30 дней"), new(90, "90 дней"), new(365, "Год")];
@@ -275,7 +277,7 @@ public partial class AnalyticsViewModel(
             {
                 Name = "Минуты работы",
                 Values = points,
-                HeatMap = [SKColor.Parse("#F4F6F8").AsLvcColor(), AccentSoft.AsLvcColor(), Accent.AsLvcColor()]
+                HeatMap = [SKColor.Parse("#F3F3F3").AsLvcColor(), AccentSoft.AsLvcColor(), Accent.AsLvcColor()]
             }
         ];
         HeatXAxes = [new Axis { Labels = Enumerable.Range(0, 24).Select(h => h.ToString("00")).ToArray(), TextSize = 10 }];

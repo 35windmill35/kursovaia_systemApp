@@ -8,6 +8,9 @@ public abstract class PageViewModel : ObservableObject
 {
     public abstract string Title { get; }
 
+    /// <summary>Значок раздела в боковой панели (символ шрифта Segoe MDL2 Assets).</summary>
+    public virtual string Icon => "\uE8A5";
+
     /// <summary>Вызывается при каждом переходе в раздел — обновить данные.</summary>
     public virtual Task ActivateAsync() => Task.CompletedTask;
 }

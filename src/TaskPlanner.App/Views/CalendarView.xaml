@@ -34,8 +34,6 @@
                     </StackPanel>
                 </DockPanel>
 
-                <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource MutedText}" FontSize="12" Margin="0,8,0,0"
-                           Text="Перетащите задачу мышью на другое время — она закрепится там. Серые блоки — занятое время из календарей." />
                 <TextBlock DockPanel.Dock="Bottom" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
                            Text="{Binding Status}" Visibility="{Binding Status, Converter={StaticResource NullToVisibility}}" />
 
@@ -136,9 +134,11 @@
                                                DragCompleted="OnBlockDragCompleted">
                                             <Thumb.Template>
                                                 <ControlTemplate TargetType="Thumb">
-                                                    <Border x:Name="Card" CornerRadius="4" Padding="5,2" BorderThickness="1"
-                                                            Background="{DynamicResource AccentSoftBrush}"
-                                                            BorderBrush="{DynamicResource AccentBrush}">
+                                                    <!-- Задача — чёрная карточка, занятое время из календаря — светло-серая -->
+                                                    <Border x:Name="Card" CornerRadius="8" Padding="6,3" BorderThickness="1"
+                                                            Background="{DynamicResource AccentBrush}"
+                                                            BorderBrush="{DynamicResource AccentBrush}"
+                                                            TextElement.Foreground="{DynamicResource AccentForegroundBrush}">
                                                         <StackPanel>
                                                             <TextBlock x:Name="CardTitle" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold"
                                                                        TextTrimming="CharacterEllipsis" />
@@ -147,11 +147,13 @@
                                                     </Border>
                                                     <ControlTemplate.Triggers>
                                                         <DataTrigger Binding="{Binding IsFixed}" Value="True">
-                                                            <Setter TargetName="Card" Property="BorderThickness" Value="3,1,1,1" />
+                                                            <Setter TargetName="Card" Property="BorderThickness" Value="4,1,1,1" />
+                                                            <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource MutedTextBrush}" />
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsBusy}" Value="True">
-                                                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource NavBackgroundBrush}" />
+                                                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource ChipBrush}" />
                                                             <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                                                            <Setter TargetName="Card" Property="TextElement.Foreground" Value="{DynamicResource TextBrush}" />
                                                             <Setter TargetName="CardTitle" Property="FontWeight" Value="Normal" />
                                                         </DataTrigger>
                                                         <DataTrigger Binding="{Binding IsDone}" Value="True">
@@ -198,7 +200,7 @@
                         <ItemsControl ItemsSource="{Binding Subscriptions}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:SubscriptionRow}">
-                                    <Border Margin="0,0,0,8" Padding="8" CornerRadius="4" BorderThickness="1"
+                                    <Border Margin="0,0,0,8" Padding="12,10" CornerRadius="14" BorderThickness="1"
                                             BorderBrush="{DynamicResource BorderBrush}">
                                         <StackPanel>
                                             <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
@@ -222,7 +224,7 @@
 
                         <TextBlock Style="{StaticResource SectionHeader}" FontSize="14" Margin="0,8,0,4" Text="Подключить календарь" />
                         <TextBlock Style="{StaticResource MutedText}" FontSize="12"
-                                   Text="Файл .ics или ссылка на календарь (в Google Календаре: Настройки → календарь → «Секретный адрес в формате iCal»)." />
+                                   Text="Файл .ics или ссылка на календарь" />
                         <TextBlock Style="{StaticResource FieldLabel}" Text="Файл или адрес" />
                         <Grid>
                             <Grid.ColumnDefinitions>

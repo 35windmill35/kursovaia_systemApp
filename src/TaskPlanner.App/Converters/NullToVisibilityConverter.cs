@@ -46,3 +46,13 @@ public sealed class InverseBoolConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         value is not true;
 }
+
+/// <summary>Текст прописными буквами — для заголовков в стиле дизайна («ЗАДАЧИ»).</summary>
+public sealed class UpperCaseConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        (value?.ToString() ?? string.Empty).ToUpper(culture);
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+        Binding.DoNothing;
+}

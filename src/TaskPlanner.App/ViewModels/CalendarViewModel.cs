@@ -57,6 +57,7 @@ public partial class CalendarViewModel(
     private const int SnapMinutes = 15;
 
     public override string Title => "Календарь";
+    public override string Icon => "\uE787";
 
     public ObservableCollection<CalendarDay> Days { get; } = [];
     public ObservableCollection<CalendarHour> Hours { get; } = [];

@@ -59,6 +59,7 @@ public partial class TodayViewModel : PageViewModel
     }
 
     public override string Title => "Сегодня";
+    public override string Icon => "\uE823";
 
     public SessionViewModel Session { get; }
 

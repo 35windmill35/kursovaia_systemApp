@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace TaskPlanner.App.ViewModels;
 
@@ -43,6 +45,15 @@ public partial class MainViewModel : ObservableObject
             CurrentPage = _tasks;
     }
 
+    /// <summary>Открыть окно быстрого добавления — подключает приложение (SystemIntegration).</summary>
+    public Action? QuickAddRequested { get; set; }
+
+    [RelayCommand]
+    private void QuickAdd() => QuickAddRequested?.Invoke();
+
+    /// <summary>Дата в заголовке: «понедельник, 21 декабря».</summary>
+    public string TodayText => DateTime.Now.ToString("dddd, d MMMM", CultureInfo.CurrentCulture);
+
     /// <summary>Задачи изменились вне окна (быстрое добавление) — перечитать открытый раздел.</summary>
     public void RefreshCurrentPage() => _ = CurrentPage?.ActivateAsync();
 
@@ -59,6 +70,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnCurrentPageChanged(PageViewModel? value)
     {
+        OnPropertyChanged(nameof(TodayText));
         if (value != null)
             _ = value.ActivateAsync();
     }

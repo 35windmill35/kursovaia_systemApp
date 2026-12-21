@@ -16,13 +16,16 @@
         <KeyBinding Key="Enter" Command="{Binding SaveCommand}" />
     </Window.InputBindings>
 
-    <!-- Поле вокруг карточки — место для тени -->
-    <Border Margin="18" CornerRadius="14" Padding="20,16,20,14"
+    <!-- Поле вокруг карточки — место для тени; тень на отдельной подложке, чтобы текст оставался чётким -->
+    <Grid Margin="22">
+    <Border CornerRadius="26" Background="{DynamicResource PanelBackgroundBrush}">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="34" ShadowDepth="6" Direction="270" Opacity="0.3" Color="#000000" />
+        </Border.Effect>
+    </Border>
+    <Border CornerRadius="26" Padding="24,20,24,18"
             Background="{DynamicResource PanelBackgroundBrush}"
             BorderBrush="{DynamicResource SoftBorderBrush}" BorderThickness="1">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.3" Color="#1F2933" />
-        </Border.Effect>
         <StackPanel>
             <DockPanel Margin="0,0,0,10">
                 <TextBlock DockPanel.Dock="Right" Style="{StaticResource MutedText}" FontSize="12"
@@ -35,7 +38,7 @@
 
             <TextBox x:Name="Input" FontSize="18" Padding="12,10"
                      Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
-                     Tag="Например: Отчёт по метрологии завтра в 18 ! #учёба ~1ч" />
+                     Tag="Например: Отчёт о курсовой работе завтра в 18 ! #учёба ~1ч" />
 
             <!-- Что распознано в строке -->
             <WrapPanel Margin="0,10,0,0" Visibility="{Binding HasPreview, Converter={StaticResource BoolToVisibility}}">
@@ -77,4 +80,5 @@
                        Text="Срок: сегодня, завтра, пт, 25.12, 18:30, в 18  ·  ! высокий, !! критический  ·  #категория  ·  ~30м, ~1ч" />
         </StackPanel>
     </Border>
+    </Grid>
 </Window>

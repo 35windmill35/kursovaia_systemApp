@@ -49,6 +49,7 @@ public partial class TasksViewModel : PageViewModel
     }
 
     public override string Title => "Задачи";
+    public override string Icon => "\uE9D5";
 
     public ObservableCollection<TaskRow> Tasks { get; } = [];
     public ObservableCollection<CategoryOption> CategoryFilters { get; } = [AllCategories];

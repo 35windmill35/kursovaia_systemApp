@@ -32,6 +32,7 @@ public partial class GraphViewModel(
     private const double ArrowLength = 9;
 
     public override string Title => "Граф зависимостей";
+    public override string Icon => "\uE71B";
 
     public ObservableCollection<GraphNode> Nodes { get; } = [];
     public ObservableCollection<GraphEdge> Edges { get; } = [];

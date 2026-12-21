@@ -41,9 +41,10 @@
         <Style x:Key="DueChip" TargetType="Border" BasedOn="{StaticResource Chip}">
             <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedTextBrush}" />
             <Style.Triggers>
+                <!-- Без красного: просроченный срок — инверсия, чёрная метка с белым текстом -->
                 <DataTrigger Binding="{Binding IsOverdue}" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource DangerSoftBrush}" />
-                    <Setter Property="TextElement.Foreground" Value="{DynamicResource DangerBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentForegroundBrush}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -56,7 +57,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Margin="0,0,0,6" CornerRadius="8" BorderThickness="1"
+                        <Border x:Name="Bd" Margin="0,0,0,8" CornerRadius="18" BorderThickness="1"
                                 Background="{DynamicResource PanelBackgroundBrush}"
                                 BorderBrush="{DynamicResource SoftBorderBrush}">
                             <ContentPresenter />
@@ -156,7 +157,7 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <Border Style="{StaticResource PriorityMark}" CornerRadius="2" Margin="0,10"
+                                        <Border Style="{StaticResource PriorityMark}" CornerRadius="2" Margin="0,12"
                                                 ToolTip="{Binding PriorityText}" />
 
                                         <CheckBox Grid.Column="1" Style="{StaticResource RoundCheck}" Margin="12,0"
@@ -231,14 +232,18 @@
         <!-- ================= Всплывающее окно ================= -->
         <Grid Visibility="{Binding IsDialogOpen, Converter={StaticResource BoolToVisibility}}">
             <!-- Затемнение: щелчок по нему закрывает карточку (форму — нет, чтобы не потерять введённое) -->
-            <Border Background="{DynamicResource OverlayBrush}" CornerRadius="8"
+            <Border Background="{DynamicResource OverlayBrush}" CornerRadius="24"
                     MouseLeftButtonDown="OnOverlayMouseDown" />
 
-            <Border x:Name="DialogCard" MaxWidth="660" Margin="24" VerticalAlignment="Center"
-                    Background="{DynamicResource PanelBackgroundBrush}" CornerRadius="12" Padding="24,20">
+            <Grid MaxWidth="660" Margin="24" VerticalAlignment="Center">
+            <!-- Тень — на отдельной подложке, чтобы текст карточки оставался чётким (ClearType) -->
+            <Border Background="{DynamicResource PanelBackgroundBrush}" CornerRadius="28">
                 <Border.Effect>
-                    <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.25" Color="#1F2933" />
+                    <DropShadowEffect BlurRadius="40" ShadowDepth="8" Direction="270" Opacity="0.25" Color="#000000" />
                 </Border.Effect>
+            </Border>
+            <Border x:Name="DialogCard"
+                    Background="{DynamicResource PanelBackgroundBrush}" CornerRadius="28" Padding="28,24">
                 <Grid>
                     <!-- Карточка задачи -->
                     <DockPanel DataContext="{Binding SelectedTask}" d:DataContext="{d:DesignInstance Type=vm:TaskRow}"
@@ -422,7 +427,7 @@
 
                                     <!-- Ресурсы задачи: здесь только список, правка — в форме -->
                                     <TextBlock Style="{StaticResource GroupHeader}" Text="РЕСУРСЫ ЗАДАЧИ" />
-                                    <TextBlock Style="{StaticResource MutedText}" Text="Нет. Добавить можно в форме «Изменить»."
+                                    <TextBlock Style="{StaticResource MutedText}" Text="Нет"
                                                Visibility="{Binding TaskResources.IsEmpty, Converter={StaticResource BoolToVisibility}}" />
                                     <ItemsControl ItemsSource="{Binding TaskResources.Items}">
                                         <ItemsControl.ItemTemplate>
@@ -561,16 +566,15 @@
                                 <TextBlock Style="{StaticResource GroupHeader}" Text="РАБОЧЕЕ ОКРУЖЕНИЕ" />
                                 <ComboBox ItemsSource="{Binding Editor.Environments}" SelectedItem="{Binding Editor.Environment}" />
                                 <TextBlock Style="{StaticResource FieldLabel}" Margin="0,10,0,6"
-                                           Text="Ресурсы только этой задачи (открываются после шаблона)" />
+                                           Text="Ресурсы задачи" />
                                 <views:ResourceListView DataContext="{Binding TaskResources}" />
 
-                                <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="0,10,0,0"
-                                           Text="Зависимости от других задач настраиваются в карточке задачи после сохранения." />
                             </StackPanel>
                         </ScrollViewer>
                     </DockPanel>
                 </Grid>
             </Border>
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>

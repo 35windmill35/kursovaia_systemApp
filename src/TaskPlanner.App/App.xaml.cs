@@ -146,6 +146,7 @@ public partial class App : Application
         _system = _host.Services.GetRequiredService<SystemIntegration>();
         _system.OpenTaskRequested += main.OpenTask;
         _system.TasksChanged += main.RefreshCurrentPage;
+        main.QuickAddRequested = _system.ShowQuickAdd;
         _system.Start(window, startHidden: e.Args.Contains(Autostart.MinimizedArgument));
         // Учёт активных программ и режим фокуса во время работы (ФТ-10, ФТ-11)
         _host.Services.GetRequiredService<MonitoringHost>().Start();

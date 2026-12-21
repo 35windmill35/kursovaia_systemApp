@@ -22,8 +22,6 @@
                     <Button Content="Удалить" Style="{StaticResource DangerButton}" Command="{Binding DeleteCommand}" />
                 </WrapPanel>
                 <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Text="Шаблоны" />
-                <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" FontSize="12" Margin="0,0,0,8"
-                           Text="Набор программ, файлов, папок и сайтов, который открывается по кнопке «Начать работу»." />
                 <ListBox ItemsSource="{Binding Environments}" SelectedItem="{Binding Selected}"
                          DisplayMemberPath="Name" BorderThickness="0" Background="Transparent" />
             </DockPanel>
@@ -49,11 +47,9 @@
                         <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" />
 
                         <TextBlock Style="{StaticResource FieldLabel}" Margin="0,16,0,6"
-                                   Text="Ресурсы — открываются сверху вниз" />
+                                   Text="Ресурсы" />
                         <views:ResourceListView DataContext="{Binding Resources}" />
 
-                        <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="0,10,0,0"
-                                   Text="Если программа уже открыта, её окно выводится на передний план, вторая копия не запускается. При «Завершить работу» закрываются только программы, которые открыл планировщик." />
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>

@@ -25,8 +25,6 @@
                 <StackPanel MaxWidth="760" HorizontalAlignment="Left">
                     <!-- Система (ФТ-3): применяется сразу, без кнопки «Сохранить» -->
                     <TextBlock Style="{StaticResource SectionHeader}" Text="Система" />
-                    <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,10"
-                               Text="Эти настройки применяются сразу." />
 
                     <CheckBox Content="Запускать вместе с Windows (в фоне, значок в трее)" Margin="0,0,0,8"
                               IsChecked="{Binding Autostart}" />
@@ -70,8 +68,6 @@
 
                     <!-- Фокус и учёт времени (ФТ-10, ФТ-11): тоже применяется сразу -->
                     <TextBlock Style="{StaticResource SectionHeader}" Margin="0,26,0,6" Text="Фокус и учёт времени" />
-                    <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,10"
-                               Text="Во время работы над задачей планировщик раз в 5 секунд смотрит, какая программа активна. Сохраняются только имена программ и время — без заголовков окон и содержимого; данные остаются на этом компьютере." />
 
                     <CheckBox Content="Учитывать время по активным программам" Margin="0,0,0,8"
                               IsChecked="{Binding ActivityMonitoring}" />
@@ -81,7 +77,7 @@
                     </StackPanel>
 
                     <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,6"
-                               Text="Отвлекающие программы — в режиме фокуса убираются, в аналитике считаются «посторонними»" />
+                               Text="Отвлекающие программы" />
                     <ItemsControl ItemsSource="{Binding DistractingPrograms}" Margin="0,0,0,6">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -133,8 +129,6 @@
 
                     <!-- Рабочий график -->
                     <TextBlock Style="{StaticResource SectionHeader}" Margin="0,26,0,10" Text="Рабочий график" />
-                    <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,8"
-                               Text="Планировщик ставит задачи только в рабочее время, за вычетом перерыва, событий календаря и закреплённых интервалов. Время — ЧЧ:ММ." />
 
                     <Grid Margin="0,0,0,4">
                         <Grid.ColumnDefinitions>
@@ -215,8 +209,6 @@
                                  ToolTip="Используется матрицей Эйзенхауэра" />
                     </Grid>
 
-                    <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="0,14,0,0" TextWrapping="Wrap"
-                               Text="Стратегии: EDF — ближайший срок первым; по приоритету; важность / трудоёмкость — сначала короткие важные задачи; матрица Эйзенхауэра — срочное и важное, затем важное, затем срочное. Задачи, которые много раз переносились, постепенно поднимаются в приоритете." />
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>

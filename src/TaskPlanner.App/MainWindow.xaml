@@ -9,11 +9,11 @@
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="Планировщик"
         Icon="/Assets/app.ico"
-        Width="1280" Height="720" MinWidth="1000" MinHeight="600"
+        Width="1320" Height="780" MinWidth="1100" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource TextBrush}"
-        FontFamily="Segoe UI" FontSize="13">
+        FontFamily="{StaticResource BodyFont}" FontSize="13">
 
     <Window.Resources>
         <!-- Сопоставление модели раздела и её представления -->
@@ -43,84 +43,128 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Grid Margin="14">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <Grid Margin="16">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="190" />
+            <ColumnDefinition Width="232" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Хлебные крошки: «Планировщик / Сегодня» -->
-        <TextBlock Grid.ColumnSpan="2" Style="{StaticResource PageHeader}">
-            <Run Text="Планировщик" />
-            <Run Text="  /  " Foreground="{DynamicResource MutedTextBrush}" />
-            <Run Text="{Binding CurrentPage.Title, Mode=OneWay}" />
-        </TextBlock>
-
-        <!-- Панель активной сессии (ФТ-8): видна в любом разделе, пока идёт работа -->
-        <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,12" Padding="14,8" CornerRadius="6"
-                Background="{DynamicResource AccentBrush}"
-                Visibility="{Binding Session.IsActive, Converter={StaticResource BoolToVisibility}}">
+        <!-- ================= Боковая панель: чёрная карточка ================= -->
+        <Border Background="{DynamicResource NavBackgroundBrush}" CornerRadius="28" Padding="14,22,14,14" Margin="0,0,18,0">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Завершить работу" Margin="0" FontWeight="SemiBold"
-                        Command="{Binding Session.EndCommand}" />
-
-                <!-- Режим фокуса (ФТ-10): выключен — кнопка с выбором длительности, включён — состояние и «Выключить» -->
-                <Button x:Name="FocusButton" DockPanel.Dock="Right" Margin="0,0,10,0" Click="OnFocusButtonClick"
-                        Background="Transparent" Foreground="White" BorderBrush="#80FFFFFF"
-                        ToolTip="Сворачивать отвлекающие программы во время работы"
-                        Visibility="{Binding Session.IsFocusOn, Converter={StaticResource InverseBoolToVisibility}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7C1;" FontSize="12" Margin="0,0,8,0" />
-                        <TextBlock Text="Фокус" />
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="8,0,0,0" />
+                <!-- Логотип -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,0,0,28">
+                    <Border Width="36" Height="36" CornerRadius="12" Background="{DynamicResource NavForegroundBrush}">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="16" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource NavBackgroundBrush}" />
+                    </Border>
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="ПЛАНИРОВЩИК" FontFamily="{StaticResource HeadingFont}" FontSize="15"
+                                   Foreground="{DynamicResource NavForegroundBrush}" />
+                        <TextBlock Text="задачи и окружение" FontSize="11" Foreground="{DynamicResource NavMutedBrush}" />
                     </StackPanel>
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Header="25 минут" Command="{Binding Session.StartFocusCommand}" CommandParameter="25" />
-                            <MenuItem Header="50 минут" Command="{Binding Session.StartFocusCommand}" CommandParameter="50" />
-                            <MenuItem Header="90 минут" Command="{Binding Session.StartFocusCommand}" CommandParameter="90" />
-                            <Separator />
-                            <MenuItem Header="До конца работы" Command="{Binding Session.StartFocusCommand}" CommandParameter="0" />
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                </Button>
-                <Border DockPanel.Dock="Right" Margin="0,0,10,0" Padding="12,4,4,4" CornerRadius="6" Background="#33FFFFFF"
-                        Visibility="{Binding Session.IsFocusOn, Converter={StaticResource BoolToVisibility}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7C1;" FontSize="12" Foreground="White" Margin="0,0,8,0" />
-                        <TextBlock Text="{Binding Session.FocusText}" Foreground="White" VerticalAlignment="Center" />
-                        <Button Content="Выключить" Margin="10,0,0,0" Padding="10,3" MinHeight="0"
-                                Command="{Binding Session.StopFocusCommand}" />
-                    </StackPanel>
-                </Border>
-                <TextBlock DockPanel.Dock="Left" Foreground="White" FontSize="22" FontFamily="Consolas"
-                           VerticalAlignment="Center" Margin="0,0,16,0" Text="{Binding Session.ElapsedText}" />
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
-                        <Run Text="Работа над задачей:" />
-                        <Run Text="{Binding Session.TaskTitle, Mode=OneWay}" />
-                    </TextBlock>
-                    <TextBlock Foreground="White" Opacity="0.85" FontSize="12" TextTrimming="CharacterEllipsis">
-                        <Run Text="{Binding Session.Details, Mode=OneWay}" />
-                        <Run Text="{Binding Session.ActivityText, Mode=OneWay}" FontWeight="SemiBold" />
-                    </TextBlock>
                 </StackPanel>
+
+                <!-- Быстрое добавление — белая «таблетка» внизу -->
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource InverseButton}" Padding="14,10"
+                        HorizontalContentAlignment="Left" Command="{Binding QuickAddCommand}"
+                        ToolTip="Компактное окно добавления; работает и по сочетанию клавиш из любой программы">
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource AccentBrush}">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="11" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource AccentForegroundBrush}" />
+                        </Border>
+                        <TextBlock Text="Быстрая задача" Margin="10,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <ListBox Style="{StaticResource NavList}"
+                         ItemsSource="{Binding Navigation}"
+                         SelectedItem="{Binding CurrentPage}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:PageViewModel}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="15" Width="22" />
+                                <TextBlock Text="{Binding Title}" FontSize="14" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </DockPanel>
         </Border>
 
-        <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource Panel}"
-                Background="{DynamicResource NavBackgroundBrush}" Padding="6" Margin="0,0,12,0">
-            <ListBox Style="{StaticResource NavList}"
-                     ItemsSource="{Binding Navigation}"
-                     SelectedItem="{Binding CurrentPage}"
-                     DisplayMemberPath="Title" />
-        </Border>
+        <!-- ================= Содержимое ================= -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-        <ContentControl Grid.Row="2" Grid.Column="1" Content="{Binding CurrentPage}" Focusable="False" />
+            <!-- Заголовок раздела: «ЗАДАЧИ ——» и дата справа -->
+            <DockPanel Margin="4,2,4,0">
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource MutedText}" VerticalAlignment="Center"
+                           Margin="0,0,0,14" Text="{Binding TodayText}" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource PageHeader}"
+                               Text="{Binding CurrentPage.Title, Converter={StaticResource UpperCase}}" />
+                    <Border Width="44" Height="3" CornerRadius="1.5" Margin="16,0,0,14" VerticalAlignment="Center"
+                            Background="{DynamicResource AccentBrush}" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Панель активной сессии (ФТ-8): чёрная карточка, видна в любом разделе, пока идёт работа -->
+            <Border Grid.Row="1" Style="{StaticResource DarkCard}" Margin="0,0,0,16" Padding="22,12,12,12"
+                    Visibility="{Binding Session.IsActive, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource InverseButton}" Content="Завершить работу"
+                            Command="{Binding Session.EndCommand}" />
+
+                    <!-- Режим фокуса (ФТ-10): выключен — кнопка с выбором длительности, включён — состояние и «Выключить» -->
+                    <Button x:Name="FocusButton" DockPanel.Dock="Right" Style="{StaticResource OnDarkButton}" Margin="0,0,10,0"
+                            Click="OnFocusButtonClick" ToolTip="Сворачивать отвлекающие программы во время работы"
+                            Visibility="{Binding Session.IsFocusOn, Converter={StaticResource InverseBoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7C1;" FontSize="12" Margin="0,0,8,0" />
+                            <TextBlock Text="Фокус" />
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="25 минут" Command="{Binding Session.StartFocusCommand}" CommandParameter="25" />
+                                <MenuItem Header="50 минут" Command="{Binding Session.StartFocusCommand}" CommandParameter="50" />
+                                <MenuItem Header="90 минут" Command="{Binding Session.StartFocusCommand}" CommandParameter="90" />
+                                <Separator />
+                                <MenuItem Header="До конца работы" Command="{Binding Session.StartFocusCommand}" CommandParameter="0" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <Border DockPanel.Dock="Right" Margin="0,0,10,0" Padding="14,0,4,0" CornerRadius="17" Background="#26FFFFFF"
+                            Visibility="{Binding Session.IsFocusOn, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7C1;" FontSize="12" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding Session.FocusText}" VerticalAlignment="Center" />
+                            <Button Style="{StaticResource InverseButton}" Content="Выключить" Margin="10,3,0,3"
+                                    Padding="12,3" MinHeight="0" Command="{Binding Session.StopFocusCommand}" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock DockPanel.Dock="Left" FontFamily="{StaticResource HeadingFont}" FontSize="26"
+                               VerticalAlignment="Center" Margin="0,0,20,0" Text="{Binding Session.ElapsedText}" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                            <Run Text="Работа над задачей:" />
+                            <Run Text="{Binding Session.TaskTitle, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Opacity="0.7" FontSize="12" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding Session.Details, Mode=OneWay}" />
+                            <Run Text="{Binding Session.ActivityText, Mode=OneWay}" FontWeight="SemiBold" />
+                        </TextBlock>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <ContentControl Grid.Row="2" Content="{Binding CurrentPage}" Focusable="False" />
+        </Grid>
     </Grid>
 </Window>

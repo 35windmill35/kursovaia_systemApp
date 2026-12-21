@@ -22,6 +22,7 @@ public partial class EnvironmentsViewModel : PageViewModel
     }
 
     public override string Title => "Окружения";
+    public override string Icon => "\uE7F4";
 
     public ObservableCollection<TaskEnvironment> Environments { get; } = [];
     public ResourceListViewModel Resources { get; }

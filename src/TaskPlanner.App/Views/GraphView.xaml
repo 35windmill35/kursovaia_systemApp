@@ -23,8 +23,6 @@
                 </DockPanel>
                 <TextBlock Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" Text="{Binding CriticalChain}"
                            Visibility="{Binding CriticalChain, Converter={StaticResource NullToVisibility}}" />
-                <TextBlock Style="{StaticResource MutedText}" FontSize="12" Margin="0,6,0,0"
-                           Text="Выделенная рамка — критический путь; пунктир — предшествующая задача уже выполнена; нажмите на задачу, чтобы открыть её." />
             </StackPanel>
 
             <Grid>
@@ -91,7 +89,7 @@
                                         </Button.Template>
                                         <Border x:Name="Card" Width="{x:Static vm:GraphViewModel.NodeWidth}"
                                                 Height="{x:Static vm:GraphViewModel.NodeHeight}"
-                                                CornerRadius="6" BorderThickness="1" Padding="10,6"
+                                                CornerRadius="14" BorderThickness="1" Padding="12,8"
                                                 Background="{DynamicResource PanelBackgroundBrush}"
                                                 BorderBrush="{DynamicResource BorderBrush}">
                                             <StackPanel VerticalAlignment="Center">
@@ -109,9 +107,10 @@
                                             <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource MutedTextBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsCritical}" Value="True">
-                                            <Setter TargetName="Card" Property="BorderThickness" Value="2.5" />
+                                            <!-- Критический путь — чёрные карточки, как тёмные блоки на референсе -->
                                             <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                            <Setter TargetName="Card" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                            <Setter TargetName="Card" Property="TextElement.Foreground" Value="{DynamicResource AccentForegroundBrush}" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsDone}" Value="True">
                                             <Setter TargetName="Card" Property="Opacity" Value="0.55" />

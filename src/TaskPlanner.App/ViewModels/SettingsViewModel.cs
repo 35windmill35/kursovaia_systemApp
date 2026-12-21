@@ -43,6 +43,7 @@ public partial class WorkDayRow : ObservableObject
 public partial class SettingsViewModel(PlanService planner, IDialogService dialogs, SystemIntegration system) : PageViewModel
 {
     public override string Title => "Настройки";
+    public override string Icon => "\uE713";
 
     // ---------- Система (ФТ-3) ----------
 

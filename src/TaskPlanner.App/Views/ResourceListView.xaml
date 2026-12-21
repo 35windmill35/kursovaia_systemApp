@@ -16,7 +16,7 @@
         <ItemsControl ItemsSource="{Binding Items}">
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type vm:ResourceRow}">
-                    <Border Margin="0,0,0,6" Padding="6" CornerRadius="4" BorderThickness="1"
+                    <Border Margin="0,0,0,8" Padding="8" CornerRadius="16" BorderThickness="1"
                             BorderBrush="{DynamicResource BorderBrush}">
                         <StackPanel>
                             <Grid>

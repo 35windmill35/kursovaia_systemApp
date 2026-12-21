@@ -1,30 +1,49 @@
-<!-- Светлая тема: только цвета. Тёмная тема будет отдельным словарём с теми же ключами (PLAN 1.21). -->
+<!--
+    Светлая тема в монохромном стиле: только чёрный, оттенки серого и белый.
+    Только цвета — шаблоны элементов в Styles.xaml. Тёмная тема будет отдельным словарём с теми же ключами (PLAN 1.21).
+-->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#F4F6F8" />
+    <!-- Основа -->
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#EFEFEF" />
     <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="NavBackgroundBrush" Color="#E9EEF2" />
-    <SolidColorBrush x:Key="BorderBrush" Color="#C9D2DA" />
-    <SolidColorBrush x:Key="SoftBorderBrush" Color="#E3E8ED" />
-    <SolidColorBrush x:Key="TextBrush" Color="#1F2933" />
-    <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7785" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#2F6F8F" />
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#D3E4EA" />
-    <SolidColorBrush x:Key="DangerBrush" Color="#B42318" />
-    <SolidColorBrush x:Key="DangerSoftBrush" Color="#FDE8E6" />
-    <SolidColorBrush x:Key="WarningBrush" Color="#B54708" />
-    <SolidColorBrush x:Key="WarningSoftBrush" Color="#FEF0C7" />
-    <SolidColorBrush x:Key="SuccessBrush" Color="#2E7D4F" />
-    <SolidColorBrush x:Key="SelectionBrush" Color="#D3E4EA" />
+    <SolidColorBrush x:Key="TextBrush" Color="#111111" />
+    <SolidColorBrush x:Key="MutedTextBrush" Color="#7C7C7C" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#D4D4D4" />
+    <SolidColorBrush x:Key="SoftBorderBrush" Color="#EAEAEA" />
 
-    <!-- Наведение на строку списка, фон «чипсов» и затемнение под всплывающим окном -->
-    <SolidColorBrush x:Key="HoverBrush" Color="#F0F4F7" />
-    <SolidColorBrush x:Key="ChipBrush" Color="#EEF2F5" />
-    <SolidColorBrush x:Key="OverlayBrush" Color="#661F2933" />
+    <!-- Акцент — чёрный: главные кнопки, выбранное, переключатели -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#111111" />
+    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E4E4E4" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#E4E4E4" />
 
-    <!-- Цвета приоритетов: полоска слева у задачи и метка в карточке -->
-    <SolidColorBrush x:Key="PriorityLowBrush" Color="#98A2B3" />
-    <SolidColorBrush x:Key="PriorityNormalBrush" Color="#2F6F8F" />
-    <SolidColorBrush x:Key="PriorityHighBrush" Color="#DC6803" />
-    <SolidColorBrush x:Key="PriorityCriticalBrush" Color="#B42318" />
+    <!-- Поля ввода и мелкие элементы -->
+    <SolidColorBrush x:Key="InputBackgroundBrush" Color="#F3F3F3" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#F6F6F6" />
+    <SolidColorBrush x:Key="ChipBrush" Color="#F0F0F0" />
+    <SolidColorBrush x:Key="TrackBrush" Color="#D2D2D2" />
+
+    <!-- Боковая панель — чёрная карточка -->
+    <SolidColorBrush x:Key="NavBackgroundBrush" Color="#111111" />
+    <SolidColorBrush x:Key="NavForegroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="NavMutedBrush" Color="#8E8E8E" />
+    <SolidColorBrush x:Key="NavHoverBrush" Color="#242424" />
+
+    <!-- Состояния без цвета: ошибки и предупреждения — чёрным и тёмно-серым, «просрочено» — инверсией -->
+    <SolidColorBrush x:Key="DangerBrush" Color="#000000" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#E0E0E0" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#4A4A4A" />
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#EEEEEE" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#111111" />
+
+    <!-- Затемнение под всплывающим окном -->
+    <SolidColorBrush x:Key="OverlayBrush" Color="#73000000" />
+
+    <!-- Приоритеты — от светло-серого к чёрному -->
+    <SolidColorBrush x:Key="PriorityLowBrush" Color="#CFCFCF" />
+    <SolidColorBrush x:Key="PriorityNormalBrush" Color="#8F8F8F" />
+    <SolidColorBrush x:Key="PriorityHighBrush" Color="#4A4A4A" />
+    <SolidColorBrush x:Key="PriorityCriticalBrush" Color="#000000" />
+
 </ResourceDictionary>

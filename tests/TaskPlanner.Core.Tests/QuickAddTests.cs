@@ -34,8 +34,8 @@ public class QuickAddParserTests
     [Fact]
     public void AllParts_Recognized()
     {
-        var r = QuickAddParser.Parse("Отчёт по метрологии завтра в 18 !! #учёба ~1,5ч", Now);
-        Assert.Equal("Отчёт по метрологии", r.Title);
+        var r = QuickAddParser.Parse("Отчёт о курсовой работе завтра в 18 !! #учёба ~1,5ч", Now);
+        Assert.Equal("Отчёт о курсовой работе", r.Title);
         Assert.Equal(new DateTime(2026, 12, 22, 18, 0, 0), r.DueLocal);
         Assert.Equal(TaskPriority.Critical, r.Priority);
         Assert.Equal("учёба", r.CategoryName);

@@ -9,6 +9,19 @@
              d:DataContext="{d:DesignInstance Type=vm:AnalyticsViewModel}"
              d:DesignWidth="1100" d:DesignHeight="900">
     <UserControl.Resources>
+        <!-- Штриховка для задач, которые не успевают к сроку: в монохроме отличается от чёрного критического пути -->
+        <DrawingBrush x:Key="LateHatch" TileMode="Tile" Viewport="0,0,6,6" ViewportUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="White" Geometry="M0,0 L6,0 6,6 0,6Z" />
+                    <GeometryDrawing Geometry="M0,6 L6,0">
+                        <GeometryDrawing.Pen>
+                            <Pen Brush="Black" Thickness="1.6" />
+                        </GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
         <!-- Карточка сводки -->
         <Style x:Key="Card" TargetType="Border" BasedOn="{StaticResource Panel}">
             <Setter Property="Margin" Value="0,0,12,12" />
@@ -44,7 +57,6 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource MutedText}" Text="Отработано" />
                         <TextBlock Style="{StaticResource CardValue}" Text="{Binding WorkedText}" />
-                        <TextBlock Style="{StaticResource MutedText}" FontSize="12" Text="без периодов бездействия" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Card}">
@@ -201,8 +213,6 @@
             <Border Style="{StaticResource Panel}" Margin="0,0,0,12">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionHeader}" Text="Диаграмма Ганта — план с зависимостями" />
-                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource MutedText}" FontSize="12" Margin="0,0,0,8"
-                               Text="Тёмные полосы — критический путь, красные — задачи, которые не успевают к сроку, стрелки — зависимости." />
                     <Grid>
                         <TextBlock Style="{StaticResource EmptyOverlay}" Margin="0,20" Text="{Binding GanttEmpty}"
                                    Visibility="{Binding GanttEmpty, Converter={StaticResource NullToVisibility}}" />
@@ -302,7 +312,7 @@
                                         </ItemsControl.ItemContainerStyle>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate DataType="{x:Type vm:GanttBar}">
-                                                <Border x:Name="Bar" Width="{Binding Width}" Height="{Binding Height}" CornerRadius="3"
+                                                <Border x:Name="Bar" Width="{Binding Width}" Height="{Binding Height}" CornerRadius="6"
                                                         Background="{DynamicResource AccentSoftBrush}" BorderThickness="1"
                                                         BorderBrush="{DynamicResource AccentBrush}" ToolTip="{Binding ToolTipText}" />
                                                 <DataTemplate.Triggers>
@@ -310,8 +320,9 @@
                                                         <Setter TargetName="Bar" Property="Background" Value="{DynamicResource AccentBrush}" />
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding IsLate}" Value="True">
-                                                        <Setter TargetName="Bar" Property="Background" Value="{DynamicResource DangerBrush}" />
-                                                        <Setter TargetName="Bar" Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+                                                        <Setter TargetName="Bar" Property="Background" Value="{StaticResource LateHatch}" />
+                                                        <Setter TargetName="Bar" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                        <Setter TargetName="Bar" Property="BorderThickness" Value="1.5" />
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>
                                             </DataTemplate>
