@@ -44,6 +44,41 @@ public sealed class TaskRow(TaskItem task, string? parentTitle, DateTimeOffset n
     public string BlockedByText { get; } = !task.IsClosed && blockers is { Count: > 0 }
         ? string.Join(", ", blockers)
         : string.Empty;
+
+    // --- Для компактной строки списка и карточки задачи ---
+    public TaskPriority Priority => Task.Priority;
+    public bool HasCategory => Task.Category != null;
+    public bool HasParent => ParentTitle != null;
+    public bool HasEstimate => Task.EstimateMin != null;
+    public bool HasDue => Task.DueAt != null;
+    public bool IsArchived => Task.Status == TaskItemStatus.Archived;
+    public bool HasDescription => !string.IsNullOrWhiteSpace(Task.Description);
+    public string DescriptionText => HasDescription ? Task.Description!.Trim() : "Описания нет.";
+    public string RecurrenceText => Options.Recurrence(Task.RecurrenceRule).Title;
+    public string CreatedText => Task.CreatedAt == default ? "—" : Task.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+    public string CompletedText => Task.CompletedAt?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "—";
+    public string DoneButtonText => IsDone ? "Вернуть в работу" : "Выполнено";
+
+    /// <summary>Срок по-человечески: «сегодня, 18:00», «завтра, 09:00», «просрочено на 2 дн.», «пн, 22.12».</summary>
+    public string DueShortText { get; } = FormatDue(task.DueAt?.ToLocalTime(), now.ToLocalTime(), task.IsClosed);
+
+    private static string FormatDue(DateTimeOffset? due, DateTimeOffset now, bool closed)
+    {
+        if (due is not { } d)
+            return string.Empty;
+        var days = (d.Date - now.Date).Days;
+        var time = d.ToString("HH:mm");
+        if (!closed && d < now)
+            return days == 0 ? $"просрочено, {time}" : $"просрочено на {-days} дн.";
+        return days switch
+        {
+            0 => $"сегодня, {time}",
+            1 => $"завтра, {time}",
+            -1 => $"вчера, {time}",
+            > 1 and < 7 => d.ToString("ddd, dd.MM HH:mm"),
+            _ => d.Year == now.Year ? d.ToString("dd MMM, HH:mm") : d.ToString("dd.MM.yyyy")
+        };
+    }
 }
 
 /// <summary>Связанная задача в списках «Выполняется после» / «Блокирует».</summary>

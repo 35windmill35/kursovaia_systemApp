@@ -1,12 +1,13 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using TaskPlanner.Core.Entities;
 using TaskPlanner.Core.Services;
 
 namespace TaskPlanner.App.ViewModels;
 
-/// <summary>Состояние формы редактирования задачи (правая панель раздела «Задачи»).</summary>
+/// <summary>Состояние формы создания и редактирования задачи (всплывающее окно раздела «Задачи»).</summary>
 public partial class TaskEditorViewModel : ObservableObject
 {
     public static readonly CategoryOption NoCategory = new(null, "Без категории");
@@ -16,7 +17,7 @@ public partial class TaskEditorViewModel : ObservableObject
     public ObservableCollection<ParentOption> Parents { get; } = [NoParent];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNew), nameof(Header), nameof(ArchiveButtonText))]
+    [NotifyPropertyChangedFor(nameof(IsNew), nameof(Header), nameof(SaveButtonText), nameof(ArchiveButtonText))]
     private Guid? _editingId;
 
     [ObservableProperty]
@@ -60,6 +61,25 @@ public partial class TaskEditorViewModel : ObservableObject
 
     public bool IsNew => EditingId == null;
     public string Header => IsNew ? "Новая задача" : "Редактирование задачи";
+    public string SaveButtonText => IsNew ? "Создать задачу" : "Сохранить";
+
+    /// <summary>Быстрый выбор срока: число дней от сегодня или «none» — без срока.</summary>
+    [RelayCommand]
+    private void SetDue(string? days)
+    {
+        if (!int.TryParse(days, NumberStyles.Integer, CultureInfo.InvariantCulture, out var d))
+        {
+            DueDate = null;
+            return;
+        }
+        DueDate = DateTime.Today.AddDays(d);
+        if (string.IsNullOrWhiteSpace(DueTime))
+            DueTime = "23:59";
+    }
+
+    /// <summary>Быстрый выбор оценки в минутах.</summary>
+    [RelayCommand]
+    private void SetEstimate(string? minutes) => EstimateText = minutes ?? string.Empty;
     public string ArchiveButtonText => Status == TaskItemStatus.Archived ? "Вернуть из архива" : "В архив";
 
     public void SetLookups(IEnumerable<Category> categories, IEnumerable<TaskItem> possibleParents)

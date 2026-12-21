@@ -5,10 +5,26 @@
     <SolidColorBrush x:Key="PanelBackgroundBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="NavBackgroundBrush" Color="#E9EEF2" />
     <SolidColorBrush x:Key="BorderBrush" Color="#C9D2DA" />
+    <SolidColorBrush x:Key="SoftBorderBrush" Color="#E3E8ED" />
     <SolidColorBrush x:Key="TextBrush" Color="#1F2933" />
     <SolidColorBrush x:Key="MutedTextBrush" Color="#6B7785" />
     <SolidColorBrush x:Key="AccentBrush" Color="#2F6F8F" />
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#D3E4EA" />
     <SolidColorBrush x:Key="DangerBrush" Color="#B42318" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#FDE8E6" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#B54708" />
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#FEF0C7" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#2E7D4F" />
     <SolidColorBrush x:Key="SelectionBrush" Color="#D3E4EA" />
+
+    <!-- Наведение на строку списка, фон «чипсов» и затемнение под всплывающим окном -->
+    <SolidColorBrush x:Key="HoverBrush" Color="#F0F4F7" />
+    <SolidColorBrush x:Key="ChipBrush" Color="#EEF2F5" />
+    <SolidColorBrush x:Key="OverlayBrush" Color="#661F2933" />
+
+    <!-- Цвета приоритетов: полоска слева у задачи и метка в карточке -->
+    <SolidColorBrush x:Key="PriorityLowBrush" Color="#98A2B3" />
+    <SolidColorBrush x:Key="PriorityNormalBrush" Color="#2F6F8F" />
+    <SolidColorBrush x:Key="PriorityHighBrush" Color="#DC6803" />
+    <SolidColorBrush x:Key="PriorityCriticalBrush" Color="#B42318" />
 </ResourceDictionary>

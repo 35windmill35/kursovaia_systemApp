@@ -9,7 +9,20 @@ using TaskPlanner.Core.Services;
 
 namespace TaskPlanner.App.ViewModels;
 
-/// <summary>Раздел «Задачи»: список с поиском и фильтрами, редактор выбранной задачи.</summary>
+/// <summary>Режим всплывающего окна раздела «Задачи».</summary>
+public enum TaskDialogMode
+{
+    None,
+    /// <summary>Карточка задачи: все сведения, связи и действия.</summary>
+    Details,
+    /// <summary>Форма создания или редактирования.</summary>
+    Edit
+}
+
+/// <summary>
+/// Раздел «Задачи»: компактный список с поиском и фильтрами. По щелчку на задаче открывается карточка
+/// во всплывающем окне внутри приложения; там же — форма создания и редактирования.
+/// </summary>
 public partial class TasksViewModel : PageViewModel
 {
     public static readonly CategoryOption AllCategories = new(null, "Все категории");
@@ -66,19 +79,34 @@ public partial class TasksViewModel : PageViewModel
     [ObservableProperty] private string _summary = string.Empty;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CompleteCommand), nameof(ToggleArchiveCommand), nameof(DeleteCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(ToggleArchiveCommand), nameof(DeleteCommand))]
     private TaskRow? _selectedTask;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDialogOpen), nameof(IsDetails), nameof(IsEditing))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private TaskDialogMode _dialogMode;
+
+    public bool IsDialogOpen => DialogMode != TaskDialogMode.None;
+    public bool IsDetails => DialogMode == TaskDialogMode.Details;
+    public bool IsEditing => DialogMode == TaskDialogMode.Edit;
+
+    /// <summary>Список пуст — показать подсказку вместо пустого места.</summary>
+    [ObservableProperty] private bool _isEmpty;
+    [ObservableProperty] private string _emptyText = string.Empty;
 
     /// <summary>Задача, которую нужно выбрать при следующем входе в раздел (переход из графа).</summary>
     private Guid? _pendingSelection;
 
     public void RequestSelection(Guid taskId) => _pendingSelection = taskId;
 
-    public override Task ActivateAsync()
+    public override async Task ActivateAsync()
     {
         var select = _pendingSelection;
         _pendingSelection = null;
-        return ReloadAsync(select);
+        if (select != null)
+            DialogMode = TaskDialogMode.Details; // переход из графа: сразу открыть карточку задачи
+        await ReloadAsync(select);
     }
 
     partial void OnSearchTextChanged(string value) => DebouncedReload();
@@ -94,6 +122,20 @@ public partial class TasksViewModel : PageViewModel
         _ = LoadTaskResourcesAsync(value?.Id);
     }
 
+    // --- Всплывающее окно ---
+
+    [RelayCommand]
+    private void OpenTask(TaskRow? row)
+    {
+        if (row == null)
+            return;
+        if (SelectedTask == row)
+            OnSelectedTaskChanged(row); // та же строка: перечитать форму, связи и ресурсы
+        else
+            SelectedTask = row;
+        DialogMode = TaskDialogMode.Details;
+    }
+
     [RelayCommand]
     private void NewTask()
     {
@@ -101,6 +143,46 @@ public partial class TasksViewModel : PageViewModel
         Editor.Clear();
         TaskResources.Clear();
         _ = LoadDependenciesAsync(null);
+        DialogMode = TaskDialogMode.Edit;
+    }
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void Edit()
+    {
+        Editor.Error = null;
+        DialogMode = TaskDialogMode.Edit;
+    }
+
+    /// <summary>Отмена правки: вернуть исходные значения и показать карточку (или закрыть окно новой задачи).</summary>
+    [RelayCommand]
+    private void CancelEdit()
+    {
+        if (SelectedTask is { } row)
+        {
+            OnSelectedTaskChanged(row);
+            DialogMode = TaskDialogMode.Details;
+        }
+        else
+        {
+            CloseDialog();
+        }
+    }
+
+    [RelayCommand]
+    private void CloseDialog()
+    {
+        DialogMode = TaskDialogMode.None;
+        SelectedTask = null;
+    }
+
+    /// <summary>Esc: из формы — отмена правки, из карточки — закрыть окно.</summary>
+    [RelayCommand]
+    private void Escape()
+    {
+        if (IsEditing)
+            CancelEdit();
+        else if (IsDetails)
+            CloseDialog();
     }
 
     [RelayCommand(CanExecute = nameof(CanAddPredecessor))]
@@ -202,7 +284,7 @@ public partial class TasksViewModel : PageViewModel
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsEditing))]
     private async Task SaveAsync()
     {
         try
@@ -221,6 +303,7 @@ public partial class TasksViewModel : PageViewModel
                 : await _service.CreateAsync(draft);
             await _environments.SetTaskResourcesAsync(saved.Id, drafts);
 
+            DialogMode = TaskDialogMode.Details; // после сохранения — карточка, где можно добавить связи
             await ReloadAsync(selectId: saved.Id);
         }
         catch (ValidationException ex)
@@ -233,15 +316,26 @@ public partial class TasksViewModel : PageViewModel
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanCompleteSelected))]
-    private async Task CompleteAsync()
+    /// <summary>Отметка «выполнено» в строке списка или в карточке; повторный щелчок возвращает задачу в работу.</summary>
+    [RelayCommand]
+    private async Task ToggleDoneAsync(TaskRow? row)
     {
-        if (SelectedTask is not { } row)
+        if (row == null)
             return;
         await RunAsync(async () =>
         {
-            var next = await _service.CompleteAsync(row.Id);
-            await ReloadAsync(selectId: next?.Id ?? row.Id);
+            var select = SelectedTask?.Id;
+            if (row.IsArchived)
+                await _service.RestoreAsync(row.Id);
+            else if (row.IsDone)
+                await _service.SetStatusAsync(row.Id, TaskItemStatus.New);
+            else
+            {
+                var next = await _service.CompleteAsync(row.Id);
+                if (select == row.Id && next != null)
+                    select = next.Id; // у повторяющейся задачи в карточке показываем следующее повторение
+            }
+            await ReloadAsync(selectId: select);
         });
     }
 
@@ -270,6 +364,7 @@ public partial class TasksViewModel : PageViewModel
         await RunAsync(async () =>
         {
             await _service.DeleteAsync(row.Id);
+            CloseDialog();
             Editor.Clear();
             await ReloadAsync();
         });
@@ -279,7 +374,6 @@ public partial class TasksViewModel : PageViewModel
     private Task RefreshAsync() => ReloadAsync(SelectedTask?.Id);
 
     private bool HasSelection() => SelectedTask != null;
-    private bool CanCompleteSelected() => SelectedTask is { IsDone: false };
 
     private async Task ReloadAsync(Guid? selectId = null)
     {
@@ -311,15 +405,32 @@ public partial class TasksViewModel : PageViewModel
 
             var titles = openTasks.Concat(tasks).DistinctBy(t => t.Id).ToDictionary(t => t.Id, t => t.Title);
             var now = _clock.Now;
+            TaskRow MakeRow(TaskItem t) => new(t, t.ParentId is { } p ? titles.GetValueOrDefault(p) : null, now,
+                blockers.GetValueOrDefault(t.Id));
+
             Tasks.Clear();
             foreach (var t in tasks)
-                Tasks.Add(new TaskRow(t, t.ParentId is { } p ? titles.GetValueOrDefault(p) : null, now,
-                    blockers.GetValueOrDefault(t.Id)));
+                Tasks.Add(MakeRow(t));
 
-            Summary = $"Найдено задач: {Tasks.Count}, просрочено: {Tasks.Count(r => r.IsOverdue)}, " +
+            Summary = $"Задач: {Tasks.Count}  ·  просрочено: {Tasks.Count(r => r.IsOverdue)}  ·  " +
                       $"ждут других: {Tasks.Count(r => r.IsBlocked)}";
+            IsEmpty = Tasks.Count == 0;
+            var filtered = !string.IsNullOrWhiteSpace(SearchText) || SelectedCategoryFilter?.Id != null
+                           || SelectedStatusFilter?.Value != null;
+            EmptyText = filtered
+                ? "По этим условиям задач не нашлось. Попробуйте изменить поиск или фильтры."
+                : "Задач пока нет. Нажмите «Новая задача», чтобы добавить первую.";
 
             var toSelect = Tasks.FirstOrDefault(r => r.Id == selectId);
+            if (toSelect == null && selectId is { } sid && IsDialogOpen)
+            {
+                // Открытая задача могла выпасть из списка из-за фильтра (например, ушла в архив) — карточку не закрываем.
+                var task = await _service.GetAsync(sid);
+                if (task != null)
+                    toSelect = MakeRow(task);
+            }
+            if (toSelect == null && (IsDetails || (IsEditing && Editor.EditingId != null)))
+                DialogMode = TaskDialogMode.None; // задачу удалили — закрыть окно
             SelectedTask = toSelect; // строки пересозданы, поэтому выбор и связи всегда перезагружаются
             if (toSelect == null && Editor.EditingId != null && Editor.EditingId == selectId)
                 Editor.Clear();
